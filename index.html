@@ -3,8 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Crna rupa lab</title>
-<meta name="claude:search" content="Crna rupa lab je interaktivna svemirska stranica s karticama: simulator gravitacije s puno vrsta zvijezda i tijela, igra Horizont, dnevni svemirski kvizovi, planeti i misije, sa zvukovima.">
+<title>Novarium</title>
+<meta name="description" content="Besplatni svemirski pješčanik: sudaraj zvijezde, hrani crne rupe i riješi dnevni svemirski kviz. Bez registracije.">
+<meta property="og:title" content="Novarium: tvoj džepni svemir">
+<meta property="og:description" content="Sudaraj zvijezde, hrani crne rupe i riješi dnevni svemirski kviz. Besplatno, bez registracije.">
+<meta property="og:image" content="https://novarium-app.github.io/og.png">
+<meta property="og:url" content="https://novarium-app.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="hr_HR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="alternate" hreflang="en" href="https://novarium-app.github.io/en/">
+<meta name="claude:search" content="Novarium je interaktivna svemirska stranica s karticama: simulator gravitacije s puno vrsta zvijezda i tijela, igra Horizont, dnevni svemirski kvizovi, planeti i misije, sa zvukovima.">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0d0a1f;--glass:rgba(26,19,58,.62);--line:rgba(170,150,255,.18);--ink:#ece8ff;--dim:#a99fd6;--hot:#ffb347;--teal:#6fe3d0;--pink:#ff7a9a;color-scheme:dark}
@@ -106,7 +117,7 @@ footer{text-align:center;color:var(--dim);font-size:13px;padding:0 16px 32px}
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
 <div class="bar">
-<div class="logo"><span class="logo-hole" aria-hidden="true"></span><h1 style="font-size:17px">Crna rupa lab</h1></div>
+<div class="logo"><span class="logo-hole" aria-hidden="true"></span><h1 style="font-size:17px">Novarium</h1></div>
 <div class="navwrap">
 <nav role="tablist" aria-label="Odjeljci">
 <button role="tab" data-tab="sim">Simulator</button>
@@ -184,7 +195,7 @@ footer{text-align:center;color:var(--dim);font-size:13px;padding:0 16px 32px}
 </section>
 
 <section class="panel" id="tab-plus" role="tabpanel" hidden>
-<div class="intro"><h2>Crna rupa lab Plus</h2><p>Dodatni sadržaj za one koji žele više. Još nije dostupno.</p></div>
+<div class="intro"><h2>Novarium Plus</h2><p>Dodatni sadržaj za one koji žele više. Još nije dostupno.</p></div>
 <div class="plus">
 <div class="card"><h3>Spremi svoj sustav</h3><p>Spremi simulaciju i pošalji poveznicu prijateljima.</p></div>
 <div class="card"><h3>Vođene misije</h3><p>Lekcije iz fizike kroz izazove: orbite, plimne sile, praćke.</p></div>
@@ -662,11 +673,13 @@ function quiz(note='',good){
   const box=$('sub-q');box.textContent='';
   if(note)mk('p',note,box,good?'ok':'bad');
   if(S.i>=3){
-    const text=`Crna rupa lab, ${now0.toLocaleDateString('hr-HR')} 🔭 ${S.pts}/9`;
+    const em=(S.r||[]).map(v=>['','🟩','🟨','🟧','🟥'][v]).join('');
+    const text=`Novarium #${day-20807} 🔭 ${S.pts}/9\n${em}\n${location.origin+location.pathname}`;
     mk('p','Današnji rezultat',box,'dim');mk('div',`${S.pts}/9`,box,'big');
+    if(em)mk('p',em,box).style.fontSize='28px';
     mk('p',`Niz dana zaredom: ${streakHit()}. Sutra stižu novi objekti.`,box,'dim');
-    const b=mk('button','Kopiraj rezultat',box,'chip');b.style.marginTop='14px';
-    b.onclick=()=>navigator.clipboard.writeText(text).then(()=>toast('Rezultat je kopiran.'),()=>toast(text));
+    const b=mk('button',navigator.share?'Podijeli rezultat':'Kopiraj rezultat',box,'chip');b.style.marginTop='14px';
+    b.onclick=()=>{if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>toast('Rezultat je kopiran.'),()=>toast(text))};
     return;
   }
   const n=(day*3+S.i)%Q.length,item=Q[n];
@@ -679,9 +692,9 @@ function quiz(note='',good){
     const b=mk('button',name,row,'opt');b.disabled=S.no.includes(name);
     b.onclick=()=>{
       let msg,ok=false;
-      if(name===item[0]){S.pts+=4-S.c;msg=`Točno, to je ${name}.`;ok=true;nextQ()}
+      if(name===item[0]){S.pts+=4-S.c;(S.r=S.r||[]).push(S.c);msg=`Točno, to je ${name}.`;ok=true;nextQ()}
       else if(S.c<3){S.c++;S.no.push(name);msg='Nije. Evo novog traga.'}
-      else{msg=`Bio je to ${item[0]}.`;nextQ()}
+      else{(S.r=S.r||[]).push(4);msg=`Bio je to ${item[0]}.`;nextQ()}
       ok?sfx.ok():sfx.bad();
       store.set('kviz',S);quiz(msg,ok);
     };

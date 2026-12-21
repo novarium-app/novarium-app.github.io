@@ -3,8 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Black Hole Lab</title>
-<meta name="description" content="An interactive space site: a gravity simulator with many kinds of stars and bodies, the game Horizon, daily space quizzes, planets and missions.">
+<title>Novarium</title>
+<meta name="description" content="A free space sandbox: collide stars, feed black holes and solve a daily space quiz. No sign-up.">
+<meta property="og:title" content="Novarium: your pocket universe">
+<meta property="og:description" content="Collide stars, feed black holes and solve a daily space quiz. Free, no sign-up.">
+<meta property="og:image" content="https://novarium-app.github.io/og-en.png">
+<meta property="og:url" content="https://novarium-app.github.io/en/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../icon.png">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="alternate" hreflang="hr" href="https://novarium-app.github.io/">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0d0a1f;--glass:rgba(26,19,58,.62);--line:rgba(170,150,255,.18);--ink:#ece8ff;--dim:#a99fd6;--hot:#ffb347;--teal:#6fe3d0;--pink:#ff7a9a;color-scheme:dark}
@@ -106,7 +116,7 @@ footer{text-align:center;color:var(--dim);font-size:13px;padding:0 16px 32px}
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
 <div class="bar">
-<div class="logo"><span class="logo-hole" aria-hidden="true"></span><h1 style="font-size:17px">Black Hole Lab</h1></div>
+<div class="logo"><span class="logo-hole" aria-hidden="true"></span><h1 style="font-size:17px">Novarium</h1></div>
 <div class="navwrap">
 <nav role="tablist" aria-label="Sections">
 <button role="tab" data-tab="sim">Simulator</button>
@@ -184,7 +194,7 @@ footer{text-align:center;color:var(--dim);font-size:13px;padding:0 16px 32px}
 </section>
 
 <section class="panel" id="tab-plus" role="tabpanel" hidden>
-<div class="intro"><h2>Black Hole Lab Plus</h2><p>Extra content for those who want more. Not available yet.</p></div>
+<div class="intro"><h2>Novarium Plus</h2><p>Extra content for those who want more. Not available yet.</p></div>
 <div class="plus">
 <div class="card"><h3>Save your system</h3><p>Save a simulation and send the link to friends.</p></div>
 <div class="card"><h3>Guided missions</h3><p>Physics lessons through challenges: orbits, tidal forces, gravity assists.</p></div>
@@ -663,12 +673,14 @@ function quiz(note='',good){
   const box=$('sub-q');box.textContent='';
   if(note)mk('p',note,box,good?'ok':'bad');
   if(S.i>=3){
-    const text=`Black Hole Lab, ${now0.toLocaleDateString('en-GB')} 🔭 ${S.pts}/9`;
+    const em=(S.r||[]).map(v=>['','🟩','🟨','🟧','🟥'][v]).join('');
+    const text=`Novarium #${day-20807} 🔭 ${S.pts}/9\n${em}\n${location.origin+location.pathname}`;
     mk('p','Today\u2019s score',box,'dim');mk('div',`${S.pts}/9`,box,'big');
+    if(em)mk('p',em,box).style.fontSize='28px';
     const n=streakHit();
     mk('p',`Streak: ${n} ${n==1?'day':'days'} in a row. New objects arrive tomorrow.`,box,'dim');
-    const b=mk('button','Copy score',box,'chip');b.style.marginTop='14px';
-    b.onclick=()=>navigator.clipboard.writeText(text).then(()=>toast('Score copied.'),()=>toast(text));
+    const b=mk('button',navigator.share?'Share score':'Copy score',box,'chip');b.style.marginTop='14px';
+    b.onclick=()=>{if(navigator.share)navigator.share({text}).catch(()=>{});else navigator.clipboard.writeText(text).then(()=>toast('Score copied.'),()=>toast(text))};
     return;
   }
   const n=(day*3+S.i)%Q.length,item=Q[n];
@@ -681,9 +693,9 @@ function quiz(note='',good){
     const b=mk('button',name,row,'opt');b.disabled=S.no.includes(name);
     b.onclick=()=>{
       let msg,ok=false;
-      if(name===item[0]){S.pts+=4-S.c;msg=`Correct, it\u2019s ${name}.`;ok=true;nextQ()}
+      if(name===item[0]){S.pts+=4-S.c;(S.r=S.r||[]).push(S.c);msg=`Correct, it\u2019s ${name}.`;ok=true;nextQ()}
       else if(S.c<3){S.c++;S.no.push(name);msg='No. Here\u2019s another clue.'}
-      else{msg=`It was ${item[0]}.`;nextQ()}
+      else{(S.r=S.r||[]).push(4);msg=`It was ${item[0]}.`;nextQ()}
       ok?sfx.ok():sfx.bad();
       store.set('kviz-en',S);quiz(msg,ok);
     };
