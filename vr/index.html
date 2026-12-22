@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Novarium VR</title>
+<meta name="claude:search" content="Novarium VR je 3D svemirski simulator gravitacije za VR naočale i preglednik: rukom hvataš i bacaš planete, zvijezde i crne rupe, gledaš orbite, akrecijske diskove i supernove oko sebe. Radi preko WebXR-a na naočalama poput Meta Questa, a na računalu i mobitelu kao 3D prikaz s povlačenjem.">
+<meta name="description" content="Svemir oko tebe: hvataj i bacaj zvijezde, planete i crne rupe u VR-u.">
+<link rel="icon" href="../icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#ece8ff;--dim:#a99fd6;--hot:#ffb347;--line:rgba(170,150,255,.28);--glass:rgba(13,10,31,.62);color-scheme:dark}
+html,body{margin:0;height:100%;background:#05030f;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+.ui{position:fixed;left:0;right:0;display:flex;flex-direction:column;gap:8px;pointer-events:none;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{top:0;padding-top:max(12px,env(safe-area-inset-top,0px))}
+.bot{bottom:0;padding-bottom:max(14px,env(safe-area-inset-bottom,0px));align-items:center}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;pointer-events:auto;min-width:0}
+.row::-webkit-scrollbar{display:none}
+h1{font:600 18px Unbounded,system-ui,sans-serif;margin:0 4px;white-space:nowrap}
+.chip{flex:none;white-space:nowrap;font:inherit;font-size:14px;color:var(--ink);background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.chip:hover{border-color:var(--hot)}
+.chip[aria-pressed=true]{background:var(--hot);color:#1a1030;border-color:var(--hot)}
+.go{background:var(--hot);color:#1a1030;border-color:var(--hot);font-weight:600}
+.go:disabled{background:var(--glass);color:var(--dim);border-color:var(--line);font-weight:400;cursor:default}
+.sw{width:10px;height:10px;border-radius:50%;margin-right:7px;flex:none}
+.lbl{flex:none;color:var(--dim);font-size:13px}
+.hint{margin:0;color:var(--dim);font-size:13px;background:var(--glass);padding:7px 12px;border-radius:12px;text-align:center;pointer-events:auto;max-width:640px}
+#toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#1f1842;border:1px solid #6fe3d0;padding:10px 16px;border-radius:14px;transition:opacity .3s,transform .3s;max-width:calc(100% - 32px)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+:focus-visible{outline:2px solid #6fe3d0;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="3D svemirski simulator"></canvas>
+<div class="ui top">
+  <div class="row"><a class="chip" href="https://novarium-app.github.io/">← Novarium</a><h1>Novarium VR</h1><button id="vr" class="chip go" disabled>Provjeravam VR…</button></div>
+  <div class="row" id="types" role="group" aria-label="Vrsta tijela"></div>
+  <div class="row" role="group" aria-label="Scenarij"><span class="lbl">Scenarij</span>
+    <button class="chip" data-p="sustav">Mini sustav</button><button class="chip" data-p="binar">Dvojna zvijezda</button><button class="chip" data-p="pojas">Pojas asteroida</button><button class="chip" data-p="rupa">Crna rupa</button><button class="chip" data-p="nova">Supernova</button><button class="chip" id="clear">Očisti</button></div>
+</div>
+<div class="ui bot"><p class="hint" id="hint">Povuci po prostoru i pusti da baciš tijelo. Desni klik ili dva prsta za okretanje, kotačić za zum.</p></div>
+<div id="toast" role="status"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+{
+const $=id=>document.getElementById(id);
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const C=V(0,1.3,-1.1);            // središte prizora, oko 1,1 m ispred igrača u visini prsa
+const G=1e-4,EPS=.03,DT=1/90,MAXB=140,TR=80;
+
+/* ---------- prikaz ---------- */
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight,false);
+renderer.xr.enabled=true;
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x05030f);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.01,120);
+const controls=new OrbitControls(camera,canvas);
+controls.target.copy(C);controls.enableDamping=true;controls.minDistance=.35;controls.maxDistance=6;
+controls.mouseButtons={LEFT:null,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
+controls.touches={ONE:null,TWO:THREE.TOUCH.DOLLY_ROTATE};
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+function frameView(){const a=innerWidth/innerHeight,d=a<1?1.25/Math.max(a,.45):1.35;camera.position.copy(C).add(V(0,.32,d));controls.update()}
+frameView();
+if(matchMedia('(pointer:coarse)').matches)$('hint').textContent='Povuci jednim prstom i pusti da baciš tijelo. Dva prsta za okretanje i zum.';
+scene.add(new THREE.HemisphereLight(0xa9b8ff,0x22103a,.7));
+const sun=new THREE.DirectionalLight(0xfff1d6,1.7);sun.position.set(1,3,1.5);scene.add(sun);
+
+/* ---------- teksture ---------- */
+function canvasTex(n,draw){const c=document.createElement('canvas');c.width=c.height=n;draw(c.getContext('2d'),n);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t}
+const GLOW=canvasTex(128,(x,n)=>{const g=x.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.18,'rgba(255,255,255,.65)');g.addColorStop(.45,'rgba(255,255,255,.16)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,n,n)});
+const DISK=canvasTex(512,(x,n)=>{const c=n/2;for(let i=0;i<2200;i++){const t=Math.random(),r=n*(.22+t*.28),a=Math.random()*Math.PI*2;x.strokeStyle=`hsla(${42-t*45},100%,${82-t*38}%,${.18+.55*(1-t)})`;x.lineWidth=1+Math.random()*3;x.beginPath();x.arc(c,c,r,a,a+.15+Math.random()*.7);x.stroke()}});
+function glow(color,size,op=1){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:GLOW,color,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.setScalar(size);return s}
+
+/* ---------- pozadina ---------- */
+{
+  const N=2600,p=new Float32Array(N*3),c=new Float32Array(N*3),cols=[0xffffff,0xcfd8ff,0xffe3c2,0xc9f3ff].map(h=>new THREE.Color(h));
+  for(let i=0;i<N;i++){const d=V().randomDirection().multiplyScalar(30+Math.random()*30);p.set([d.x,d.y,d.z],i*3);const k=cols[i%4],b=.35+Math.random()*.65;c.set([k.r*b,k.g*b,k.b*b],i*3)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size:.2,map:GLOW,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
+  for(const [d,col,s] of [[V(-12,6,-25),0x7a3cc8,34],[V(18,-4,-22),0x2a6fb0,30],[V(4,14,20),0xb03a7c,36],[V(-20,-8,10),0x2b8f9a,28]]){const n=glow(col,s,.32);n.position.copy(d);scene.add(n)}
+  const floor=new THREE.Mesh(new THREE.RingGeometry(.42,.45,64),new THREE.MeshBasicMaterial({color:0x6fe3d0,transparent:true,opacity:.25,side:THREE.DoubleSide}));
+  floor.rotation.x=-Math.PI/2;floor.position.y=.005;scene.add(floor);
+}
+
+/* ---------- zvuk i vibracija ---------- */
+const snd={ctx:null,last:0};
+function ac(){try{snd.ctx=snd.ctx||new (window.AudioContext||window.webkitAudioContext)();if(snd.ctx.state==='suspended')snd.ctx.resume();return snd.ctx}catch(e){return null}}
+function tone(f,d=.15,type='sine',v=.07,slide){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.05)}
+function noise(d,v){const a=ac();if(!a)return;const len=a.sampleRate*d,buf=a.createBuffer(1,len,a.sampleRate),ch=buf.getChannelData(0);for(let i=0;i<len;i++)ch[i]=(Math.random()*2-1)*(1-i/len)**2;const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain(),t=a.currentTime;s.buffer=buf;f.type='lowpass';f.frequency.setValueAtTime(3000,t);f.frequency.exponentialRampToValueAtTime(80,t+d);g.gain.value=v;s.connect(f).connect(g).connect(a.destination);s.start()}
+const sfx={
+  add:m=>tone(Math.max(90,700-Math.log10(m*100+1)*85),.2,'triangle',.06),
+  eat:()=>{const n=performance.now();if(n-snd.last<150)return;snd.last=n;tone(180,.5,'sine',.12,40)},
+  pop:()=>{const n=performance.now();if(n-snd.last<80)return;snd.last=n;tone(420,.08,'sine',.03,200)},
+  nova:()=>{noise(1.6,.25);tone(110,1.4,'sawtooth',.05,30)}
+};
+const ctls=[];
+function buzz(i,ms,only){for(const c of ctls){if(only&&c!==only)continue;try{c.userData.src?.gamepad?.hapticActuators?.[0]?.pulse(i,ms)}catch(e){}}}
+
+/* ---------- natpisi u 3D prostoru ---------- */
+function label(w,h,scale){
+  const c=document.createElement('canvas');c.width=w;c.height=h;const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));s.renderOrder=10;s.scale.set(scale,scale*h/w,1);
+  s.userData.set=(lines,size=46)=>{const x=c.getContext('2d');x.clearRect(0,0,w,h);
+    if(lines.length){x.fillStyle='rgba(20,14,48,.88)';x.beginPath();x.roundRect(4,4,w-8,h-8,Math.min(40,h*.25));x.fill();x.strokeStyle='rgba(255,179,71,.7)';x.lineWidth=3;x.stroke();
+      x.textAlign='center';x.textBaseline='middle';const lh=(h-16)/lines.length;
+      lines.forEach((l,i)=>{x.font=(i==0?'600 ':'400 ')+(i==0?size:size*.78)+'px system-ui,sans-serif';x.fillStyle=i==0?'#ffd27a':'#ece8ff';x.fillText(l,w/2,8+lh*(i+.5))})}
+    tex.needsUpdate=true};
+  return s;
+}
+const info=label(1024,320,.72);info.position.copy(C).add(V(0,.6,-.4));info.visible=false;scene.add(info);
+info.userData.set(['Novarium VR','Okidač: uhvati tijelo i baci ga','Bočna tipka: promijeni vrstu tijela','A ili X: sljedeći scenarij · B ili Y: očisti'],62);
+const vrToast=label(1024,110,.55);vrToast.position.copy(C).add(V(0,-.42,.25));vrToast.visible=false;scene.add(vrToast);
+let toastT=0;
+function say(t){if(renderer.xr.isPresenting){vrToast.userData.set([t],50);vrToast.visible=true;toastT=3}else{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>e.classList.remove('on'),2800)}}
+
+/* ---------- vrste tijela ---------- */
+const K=[
+ {n:'Planet',t:'planet',m:1,r:.03,c:0x4fd1c5},
+ {n:'Asteroid',t:'rock',m:.1,r:.012,c:0x9c8670},
+ {n:'Crveni patuljak',t:'star',m:150,r:.045,c:0xff6a45,core:0xffd8c8},
+ {n:'Žuta zvijezda',t:'star',m:300,r:.06,c:0xffc24a,core:0xfff6dd},
+ {n:'Plavi div',t:'star',m:800,r:.085,c:0x5c9dff,core:0xffffff},
+ {n:'Neutronska zvijezda',t:'neutron',m:600,r:.018,c:0x7fd4ff},
+ {n:'Crna rupa',t:'hole',m:2000,r:.045,c:0xffb347},
+ {n:'Supermasivna crna rupa',t:'hole',m:8000,r:.08,c:0xff7a59}];
+const starLike=k=>K[k].t=='star'||K[k].t=='neutron';
+const geo={sph:new THREE.SphereGeometry(1,32,16),rock:new THREE.IcosahedronGeometry(1,0),ring:new THREE.RingGeometry(1.5,3.4,96),photon:new THREE.TorusGeometry(1.18,.07,8,64),beam:new THREE.ConeGeometry(.03,.5,16,1,true)};
+geo.beam.rotateX(Math.PI);geo.beam.translate(0,.25,0);
+
+function makeObj(k){
+  const T=K[k],r=T.r,g=new THREE.Group();
+  if(T.t=='planet'){const m=new THREE.Mesh(geo.sph,new THREE.MeshStandardMaterial({color:T.c,roughness:.7,emissive:T.c,emissiveIntensity:.15}));m.scale.setScalar(r);g.add(m)}
+  else if(T.t=='rock'){const tint=new THREE.Color(T.c).offsetHSL(0,0,(Math.random()-.5)*.15);const m=new THREE.Mesh(geo.rock,new THREE.MeshStandardMaterial({color:tint,roughness:1,flatShading:true}));m.scale.set(r,r*.75,r*.9);m.rotation.set(Math.random()*3,Math.random()*3,0);g.add(m)}
+  else if(T.t=='star'){const m=new THREE.Mesh(geo.sph,new THREE.MeshBasicMaterial({color:T.core}));m.scale.setScalar(r);g.add(m,glow(T.c,r*6.5,1),glow(T.c,r*14,.3))}
+  else if(T.t=='neutron'){
+    const m=new THREE.Mesh(geo.sph,new THREE.MeshBasicMaterial({color:0xffffff}));m.scale.setScalar(r);g.add(m,glow(T.c,r*10,.9));
+    const spin=new THREE.Group(),tilt=new THREE.Group();tilt.rotation.x=.6;spin.add(tilt);
+    const bm=new THREE.MeshBasicMaterial({color:0xcff0ff,transparent:true,opacity:.13,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+    const b1=new THREE.Mesh(geo.beam,bm),b2=new THREE.Mesh(geo.beam,bm);b2.rotation.z=Math.PI;tilt.add(b1,b2);g.add(spin);
+    g.userData.tick=dt=>{spin.rotation.y+=dt*(calm?.5:6)};
+  }else{
+    const hole=new THREE.Mesh(geo.sph,new THREE.MeshBasicMaterial({color:0x000000}));hole.scale.setScalar(r);
+    const pivot=new THREE.Group();pivot.rotation.x=-Math.PI/2+.45;
+    const disk=new THREE.Mesh(geo.ring,new THREE.MeshBasicMaterial({map:DISK,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));disk.scale.setScalar(r);pivot.add(disk);
+    const ring=new THREE.Mesh(geo.photon,new THREE.MeshBasicMaterial({color:0xfff0c8}));ring.scale.setScalar(r);
+    g.add(glow(T.c,r*9,.55),hole,pivot,ring);
+    g.userData.tick=(dt,cam)=>{disk.rotation.z-=dt*(calm?.3:1.6);ring.lookAt(cam)};
+  }
+  return g;
+}
+const trailCol=k=>({planet:0x4fd1c5,rock:0x6b5a48,hole:0xc2458a}[K[k].t]??K[k].c);
+
+/* ---------- tijela ---------- */
+let bodies=[];
+function disposeObj(o){o.traverse(n=>{if(n.material)n.material.dispose()})}
+function add(k,pos,vel,mine=false){
+  if(bodies.length>=MAXB){const i=bodies.findIndex(b=>!b.held);if(i>=0){kill(bodies[i]);bodies.splice(i,1)}}
+  const obj=makeObj(k);obj.position.copy(pos);scene.add(obj);
+  const arr=new Float32Array(TR*3);for(let i=0;i<TR;i++)arr.set([pos.x,pos.y,pos.z],i*3);
+  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(arr,3));
+  const line=new THREE.Line(lg,new THREE.LineBasicMaterial({color:trailCol(k),transparent:true,opacity:K[k].t=='rock'?.25:.45,depthWrite:false}));line.frustumCulled=false;scene.add(line);
+  const b={k,m:K[k].m,pos:pos.clone(),vel:vel.clone(),obj,line,arr,held:false,mine,dead:false};bodies.push(b);return b;
+}
+function kill(b){b.dead=true;scene.remove(b.obj,b.line);b.line.geometry.dispose();b.line.material.dispose();disposeObj(b.obj)}
+function retype(b,k){scene.remove(b.obj);disposeObj(b.obj);b.k=k;b.obj=makeObj(k);b.obj.position.copy(b.pos);scene.add(b.obj);b.line.material.color.set(trailCol(k))}
+const rad=b=>K[b.k].r*b.obj.scale.x;
+
+/* ---------- čestice i bljeskovi ---------- */
+const PN=2500,pPos=new Float32Array(PN*3).fill(-100),pCol=new Float32Array(PN*3),pVel=new Float32Array(PN*3),pBase=new Float32Array(PN*3),pLife=new Float32Array(PN);let pI=0;
+const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pPos,3));pg.setAttribute('color',new THREE.BufferAttribute(pCol,3));
+const pts=new THREE.Points(pg,new THREE.PointsMaterial({size:.022,map:GLOW,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));pts.frustumCulled=false;scene.add(pts);
+function burst(p,col,n,sp){const c=new THREE.Color(col),d=V();n=calm?Math.min(n,30):n;for(let i=0;i<n;i++){const j=pI;pI=(pI+1)%PN;d.randomDirection().multiplyScalar(sp*(.25+Math.random()*.9));pPos.set([p.x,p.y,p.z],j*3);pVel.set([d.x,d.y,d.z],j*3);pBase.set([c.r,c.g,c.b],j*3);pLife[j]=.6+Math.random()*1.1}}
+function tickParts(dt){for(let j=0;j<PN;j++){if(pLife[j]<=0)continue;pLife[j]-=dt;const o=j*3;
+  if(pLife[j]<=0){pPos[o+1]=-100;pCol[o]=pCol[o+1]=pCol[o+2]=0;continue}
+  for(let a=0;a<3;a++){pPos[o+a]+=pVel[o+a]*dt;pVel[o+a]*=.985;pCol[o+a]=pBase[o+a]*Math.min(1,pLife[j])}}
+  pg.attributes.position.needsUpdate=true;pg.attributes.color.needsUpdate=true}
+const flashes=[];
+function flash(p){if(calm)return;const s=glow(0xffffff,.1,1);s.position.copy(p);scene.add(s);
+  const w=new THREE.Mesh(new THREE.RingGeometry(.96,1,64),new THREE.MeshBasicMaterial({color:0x9cc8ff,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));w.position.copy(p);w.scale.setScalar(.05);scene.add(w);
+  flashes.push({s,w,t:0})}
+function tickFlash(dt,cam){for(let i=flashes.length-1;i>=0;i--){const f=flashes[i];f.t+=dt;f.s.scale.setScalar(.1+f.t*2.4);f.s.material.opacity=Math.max(0,1-f.t/1.1);f.w.scale.setScalar(.05+f.t*1.2);f.w.lookAt(cam);f.w.material.opacity=Math.max(0,1-f.t/1.6);
+  if(f.t>1.6){scene.remove(f.s,f.w);f.s.material.dispose();f.w.geometry.dispose();f.w.material.dispose();flashes.splice(i,1)}}}
+
+/* ---------- fizika ---------- */
+const acc=V(),dv=V();
+function merge(a,b){
+  const ta=K[a.k].t,m=a.m+b.m,mine=a.mine||b.mine;
+  a.vel.multiplyScalar(a.m).addScaledVector(b.vel,b.m).divideScalar(m);kill(b);
+  if(ta=='hole'){a.m=m;burst(b.pos,K[b.k].c,starLike(b.k)?120:30,.18);sfx.eat();buzz(.6,120);if(starLike(b.k))say('Crna rupa progutala je zvijezdu');return}
+  if(starLike(a.k)&&starLike(b.k)&&m>=1000){
+    const k=m>=2200?6:5;retype(a,k);a.m=K[k].m;a.mine=mine;flash(a.pos);
+    burst(a.pos,0xffffff,250,1.1);burst(a.pos,0x9cc8ff,350,.8);burst(a.pos,0xff9a59,250,.5);
+    sfx.nova();buzz(1,500);say(`Supernova! Ostala je ${K[k].n.toLowerCase()}.`);return;
+  }
+  a.m=m;
+  if(K[a.k].t=='star'&&K[b.k].t=='star'&&m>=800&&a.k!==4)retype(a,4);
+  if(b.m>=1){burst(b.pos,trailCol(b.k),20,.12);sfx.pop()}
+}
+function step(dt){
+  const L=bodies.filter(b=>!b.held&&!b.dead);
+  for(const a of L){acc.set(0,0,0);for(const b of L){if(a===b)continue;dv.subVectors(b.pos,a.pos);const r2=dv.lengthSq()+EPS*EPS;acc.addScaledVector(dv,G*b.m/(r2*Math.sqrt(r2)))}a.vel.addScaledVector(acc,dt)}
+  for(const a of L)a.pos.addScaledVector(a.vel,dt);
+  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const a=L[i],b=L[j];if(a.dead||b.dead)continue;
+    if(a.pos.distanceTo(b.pos)<(rad(a)+rad(b))*.85){a.m>=b.m?merge(a,b):merge(b,a)}}
+  for(const b of L)if(!b.dead&&b.pos.distanceTo(C)>6)kill(b);
+  bodies=bodies.filter(b=>!b.dead);
+}
+
+/* ---------- scenariji ---------- */
+function orbit(k,center,r,ang,M,tilt=0){
+  const rel=V(Math.cos(ang)*r,0,Math.sin(ang)*r),v=V(-Math.sin(ang),0,Math.cos(ang)).multiplyScalar(Math.sqrt(G*M/r));
+  rel.applyAxisAngle(V(1,0,0),tilt);v.applyAxisAngle(V(1,0,0),tilt);return add(k,rel.add(center),v);
+}
+function clear(){for(const b of bodies)if(!b.held)kill(b);bodies=bodies.filter(b=>!b.dead)}
+const PRE={
+  sustav(){add(3,C,V());orbit(0,C,.24,0,300,.1);orbit(0,C,.4,2,300,-.08);orbit(0,C,.58,4,300,.15);orbit(2,C,.85,1,300,.05)},
+  binar(){const v=Math.sqrt(G*300/.6);add(3,C.clone().add(V(-.15,0,0)),V(0,0,-v));add(3,C.clone().add(V(.15,0,0)),V(0,0,v));orbit(0,C,.6,1,600,.12);orbit(0,C,.8,4,600,-.1)},
+  pojas(){add(3,C,V());orbit(0,C,.2,1,300);orbit(0,C,.68,3,300,.1);for(let i=0;i<60;i++)orbit(1,C,.34+Math.random()*.16,Math.random()*Math.PI*2,300,(Math.random()-.5)*.12)},
+  rupa(){add(6,C,V());orbit(3,C,.42,0,2000,.1);orbit(0,C,.3,2.5,2000,-.1);for(let i=0;i<30;i++)orbit(1,C,.55+Math.random()*.15,Math.random()*Math.PI*2,2000,(Math.random()-.5)*.15)},
+  nova(){add(4,C.clone().add(V(-.42,0,0)),V(0,0,.07));add(4,C.clone().add(V(.42,0,0)),V(0,0,-.07));orbit(0,C,.9,1.4,1600,.1);orbit(2,C,1.1,4,1600,-.05)}
+};
+const PRE_NAMES={sustav:'Mini sustav',binar:'Dvojna zvijezda',pojas:'Pojas asteroida',rupa:'Crna rupa',nova:'Supernova'};
+let preKey='sustav';
+function preset(n){clear();preKey=n;PRE[n]();if(renderer.xr.isPresenting)say(PRE_NAMES[n])}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>preset(b.dataset.p));
+$('clear').onclick=clear;
+
+/* ---------- odabir tijela ---------- */
+let kind=0;
+for(const [i,T] of K.entries()){const b=document.createElement('button');b.className='chip';b.dataset.k=i;const s=document.createElement('span');s.className='sw';const col='#'+new THREE.Color(T.c).getHexString();s.style.background=T.t=='hole'?'#000':col;if(T.t=='hole')s.style.boxShadow='0 0 0 2px '+col;b.append(s,T.n);b.onclick=()=>pick(i);$('types').append(b)}
+function pick(i){kind=i;document.querySelectorAll('[data-k]').forEach(o=>o.setAttribute('aria-pressed',+o.dataset.k===i));for(const c of ctls)c.userData.lab.userData.set([K[i].n],54)}
+
+/* ---------- VR kontroleri ---------- */
+const rayGeo=new THREE.BufferGeometry().setFromPoints([V(),V(0,0,-.25)]);
+const grabPoint=c=>V(0,0,-.08).applyMatrix4(c.matrixWorld);
+for(let i=0;i<2;i++){
+  const c=renderer.xr.getController(i);c.visible=false;
+  c.add(new THREE.Line(rayGeo,new THREE.LineBasicMaterial({color:0xffb347,transparent:true,opacity:.6})));
+  const tip=new THREE.Mesh(geo.sph,new THREE.MeshBasicMaterial({color:0xffb347}));tip.scale.setScalar(.008);tip.position.z=-.08;c.add(tip);
+  const lab=label(512,96,.17);lab.position.set(0,.06,-.03);c.add(lab);
+  c.userData={src:null,prev:V(),v:V(),held:null,lab,b4:false,b5:false};
+  c.addEventListener('connected',e=>{c.userData.src=e.data;c.visible=true;c.updateMatrixWorld();c.userData.prev.copy(grabPoint(c))});
+  c.addEventListener('disconnected',()=>{c.userData.src=null;c.visible=false});
+  c.addEventListener('selectstart',()=>{const b=add(kind,grabPoint(c),V(),true);b.held=true;c.userData.held=b;buzz(.3,40,c)});
+  c.addEventListener('selectend',()=>{const b=c.userData.held;if(!b)return;c.userData.held=null;b.held=false;b.vel.copy(c.userData.v).multiplyScalar(.7).clampLength(0,2);sfx.add(b.m);buzz(.5,60,c)});
+  c.addEventListener('squeezestart',()=>{pick((kind+1)%K.length);buzz(.2,30,c)});
+  scene.add(c);ctls.push(c);
+}
+pick(0);
+const PRE_KEYS=Object.keys(PRE);
+function vrInput(dt){
+  for(const c of ctls){const u=c.userData;if(!u.src)continue;
+    const p=grabPoint(c);u.v.lerp(p.clone().sub(u.prev).divideScalar(Math.max(dt,1/120)),.4);u.prev.copy(p);
+    if(u.held){u.held.pos.copy(p);u.held.vel.set(0,0,0)}
+    const gp=u.src.gamepad;if(!gp)continue;
+    const b4=!!gp.buttons[4]?.pressed,b5=!!gp.buttons[5]?.pressed;
+    if(b4&&!u.b4)preset(PRE_KEYS[(PRE_KEYS.indexOf(preKey)+1)%PRE_KEYS.length]);
+    if(b5&&!u.b5){clear();say('Očišćeno')}
+    u.b4=b4;u.b5=b5;
+  }
+}
+async function enterVR(){
+  ac();
+  try{const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
+    renderer.xr.setReferenceSpaceType('local-floor');await renderer.xr.setSession(s);info.visible=true;
+    s.addEventListener('end',()=>{info.visible=false;vrToast.visible=false;frameView()});
+  }catch(e){say('VR se nije pokrenuo. Provjeri jesu li naočale spojene.')}
+}
+(async()=>{const b=$('vr');let ok=false;try{ok=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch(e){}
+  if(ok){b.disabled=false;b.textContent='Uđi u VR';b.onclick=enterVR}
+  else{b.textContent='VR naočale nisu pronađene';b.title='Otvori ovu stranicu u pregledniku VR naočala, npr. Meta Questa'}})();
+
+/* ---------- miš i dodir ---------- */
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),plane=new THREE.Plane(),ptrs=new Set();let drag=null;
+const dragLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(),V()]),new THREE.LineDashedMaterial({color:0xece8ff,dashSize:.02,gapSize:.015,transparent:true,opacity:.8}));dragLine.visible=false;dragLine.frustumCulled=false;scene.add(dragLine);
+function hit(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(V()),C);return ray.ray.intersectPlane(plane,V())}
+function cancelDrag(){if(!drag)return;kill(drag.b);bodies=bodies.filter(b=>!b.dead);drag=null;dragLine.visible=false}
+canvas.addEventListener('pointerdown',e=>{ptrs.add(e.pointerId);ac();if(ptrs.size>1){cancelDrag();return}
+  if((e.pointerType=='mouse'&&e.button!==0)||renderer.xr.isPresenting)return;
+  const p=hit(e);if(!p)return;const b=add(kind,p,V(),true);b.held=true;drag={id:e.pointerId,b,p0:p.clone(),p:p.clone()};dragLine.visible=true});
+canvas.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){const p=hit(e);if(p)drag.p.copy(p)}});
+function up(e,cancel){ptrs.delete(e.pointerId);if(!drag||e.pointerId!==drag.id)return;if(cancel){cancelDrag();return}
+  const b=drag.b;b.held=false;b.vel.copy(drag.p).sub(drag.p0).multiplyScalar(1.4);sfx.add(b.m);drag=null;dragLine.visible=false}
+canvas.addEventListener('pointerup',e=>up(e,false));canvas.addEventListener('pointercancel',e=>up(e,true));
+addEventListener('resize',()=>{if(renderer.xr.isPresenting)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight,false);frameView()});
+
+/* ---------- petlja ---------- */
+preset('sustav');
+const clock=new THREE.Clock(),cam=V();let accT=0,tick=0;
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.05),xr=renderer.xr.isPresenting;
+  if(xr)vrInput(dt);
+  accT+=dt;let n=0;while(accT>=DT&&n<6){accT-=DT;step(DT);n++}if(n==6)accT=0;
+  camera.getWorldPosition(cam);tick^=1;
+  for(const b of bodies){
+    b.obj.position.copy(b.pos);
+    if(K[b.k].t=='hole')b.obj.scale.setScalar(Math.min(2.2,Math.cbrt(b.m/K[b.k].m)));
+    b.obj.userData.tick?.(dt,cam);
+    if(tick){if(b.held){for(let i=0;i<TR;i++)b.arr.set([b.pos.x,b.pos.y,b.pos.z],i*3)}else{b.arr.copyWithin(3,0,(TR-1)*3);b.arr[0]=b.pos.x;b.arr[1]=b.pos.y;b.arr[2]=b.pos.z}b.line.geometry.attributes.position.needsUpdate=true}
+  }
+  tickParts(dt);tickFlash(dt,cam);
+  if(toastT>0){toastT-=dt;if(toastT<=0)vrToast.visible=false}
+  if(drag){const a=dragLine.geometry.attributes.position;a.setXYZ(0,drag.p0.x,drag.p0.y,drag.p0.z);a.setXYZ(1,drag.p.x,drag.p.y,drag.p.z);a.needsUpdate=true;dragLine.computeLineDistances()}
+  if(!xr)controls.update();
+  renderer.render(scene,camera);
+});
+}
+</script>
+</body>
+</html>
