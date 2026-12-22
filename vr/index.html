@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Novarium VR</title>
-<meta name="claude:search" content="Novarium VR je 3D svemir za VR naočale i preglednik: rukom hvataš i bacaš planete, zvijezde, komete i crne rupe, letiš do Sunčeva sustava s osam planeta i do supermasivne crne rupe, a vođeni uvod vodi kroz orbite i supernovu, s vožnjom na kometu, mini-igrom Horizont u kojoj crne rupe usporavaju vrijeme, četiri galaksije u daljini, glazbom i dnevnom rang-listom. Radi preko WebXR-a na naočalama poput Meta Questa, a na računalu i mobitelu kao 3D prikaz, na hrvatskom i engleskom.">
+<meta name="claude:search" content="Novarium VR je 3D svemir za VR naočale i preglednik: rukom hvataš i bacaš planete, zvijezde, komete i crne rupe, letiš do Sunčeva sustava s osam planeta i do supermasivne crne rupe, a vođeni uvod vodi kroz orbite i supernovu, s izbornikom na zapešću i podrškom za kontroler igraće konzole, s vožnjom na kometu, mini-igrom Horizont u kojoj crne rupe usporavaju vrijeme, četiri galaksije u daljini, glazbom i dnevnom rang-listom. Radi preko WebXR-a na naočalama poput Meta Questa, a na računalu i mobitelu kao 3D prikaz, na hrvatskom i engleskom.">
 <meta name="description" content="Svemir oko tebe: hvataj zvijezde, leti do Sunčeva sustava i izazovi supernovu u VR-u.">
 <link rel="icon" href="../icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&display=swap" rel="stylesheet">
@@ -60,6 +60,7 @@ h1{font:600 18px Unbounded,system-ui,sans-serif;margin:0 4px;white-space:nowrap}
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {XRControllerModelFactory} from 'three/addons/webxr/XRControllerModelFactory.js';
 {
 const $=id=>document.getElementById(id);
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -81,14 +82,15 @@ const U={
   scen:T('Scenarij','Scenario'),dest:T('Idi','Go to'),clear:T('Očisti','Clear'),
   skip:T('Preskoči korak','Skip step'),noTour:T('Bez uvoda','Skip intro'),again:T('Ponovi uvod','Replay intro'),
   step:T('Korak','Step'),of:T('od','of'),free:T('Slobodna igra','Free play'),
-  freeDesk:T('Povuci po prostoru za bacanje, klikni tijelo i povuci da ga uhvatiš. W A S D za letenje, Shift za turbo, Q i E gore i dolje, desni klik za okretanje. Klikni planet ili galaksiju pa Odleti tamo.','Drag in space to throw, click a body and drag to grab it. W A S D to fly, Shift for turbo, Q and E up and down, right-click to look around. Click a planet or galaxy, then Fly there.'),
+  freeDesk:T('Povuci po prostoru za bacanje, klikni tijelo i povuci da ga uhvatiš. W A S D za letenje, Shift za turbo, Q i E gore i dolje, desni klik za okretanje. Klikni planet ili galaksiju pa Odleti tamo. Radi i kontroler PS5 ili Xbox.','Drag in space to throw, click a body and drag to grab it. W A S D to fly, Shift for turbo, Q and E up and down, right-click to look around. Click a planet or galaxy, then Fly there. A PS5 or Xbox controller works too.'),
   freeTouch:T('Povuci jednim prstom za bacanje, dva prsta za okretanje. Za putovanje koristi gumbe Idi.','Drag with one finger to throw, two fingers to look around. Use the Go to buttons to travel.'),
   note:T('Veličine i udaljenosti nisu u stvarnom omjeru.','Sizes and distances are not to scale.'),
   tooClose:T('Preblizu horizontu događaja!','Too close to the event horizon!'),
   eaten:T('Crna rupa progutala je zvijezdu','The black hole swallowed a star'),
   nova:T('Supernova! Ostala je','Supernova! What is left is a'),cleared:T('Očišćeno','Cleared'),
   music:T('Glazba','Music'),ride:T('Vožnja na kometu','Comet ride'),rideStart:T('Vožnja na kometu! Samo gledaj oko sebe.','Comet ride! Just look around.'),rideEnd:T('Kraj vožnje','End of the ride'),
-  oneMin:T('Još jedna minuta!','One minute left!'),timeUpT:T('Vrijeme je isteklo','Time is up'),timeUp:T('Hvala što si igrao Novarium! Skini naočale i predaj ih sljedećem igraču.','Thanks for playing Novarium! Take off the headset and pass it to the next player.'),sessionLbl:T('Preostalo vrijeme:','Time left:'),goThere:T('Odleti tamo','Fly there'),
+  oneMin:T('Još jedna minuta!','One minute left!'),timeUpT:T('Vrijeme je isteklo','Time is up'),timeUp:T('Hvala što si igrao Novarium! Skini naočale i predaj ih sljedećem igraču.','Thanks for playing Novarium! Take off the headset and pass it to the next player.'),sessionLbl:T('Preostalo vrijeme:','Time left:'),goThere:T('Odleti tamo','Fly there'),menuT:T('Kamo želiš?','Where to?'),
+  pad:T('Kontroler spojen: lijeva palica leti, desna gleda, X baca, kvadrat mijenja tijelo, trokut vodi na sljedeće odredište, krug mijenja scenarij.','Controller connected: left stick flies, right stick looks, Cross throws, Square changes the body, Triangle goes to the next destination, Circle changes the scenario.'),
   hz:T('Horizont','Horizon'),hzHello:T('Horizont: baci sondu kroz otvor u štitu. Crne rupe joj savijaju put i usporavaju vrijeme.','Horizon: throw the probe through the gap in the shield. Black holes bend its path and slow down its time.'),
   hzDesk:T('Horizont: klikni tamo kamo ciljaš i povuci. Što dulje povlačiš, to jače bacaš. Pogodi otvor u štitu!','Horizon: click where you aim and drag. The longer the drag, the stronger the throw. Hit the gap in the shield!'),hzLvl:T('Razina','Level'),hzTime:T('Vrijeme vani teče','Time outside runs'),hzTries:T('Pokušaji','Tries'),hzOk:T('Pogodak! Sljedeća razina.','Hit! Next level.'),
   hzShield:T('Udarac u štit! Pogodi trenutak kad je otvor tu.','You hit the shield! Time it so the gap is there.'),hzEaten:T('Sondu je progutala crna rupa.','A black hole swallowed the probe.'),
@@ -557,7 +559,7 @@ const STEPS=[
  {ev:'throw',skip:25,enter(){pick_(KI.planet)},txt:{vr:T('Drži okidač, zamahni rukom i pusti da baciš planet.','Hold the trigger, swing your arm and let go to throw a planet.'),desk:T('Povuci po prostoru i pusti da baciš planet. Smjer povlačenja je smjer leta.','Drag in space and let go to throw a planet. The drag sets its direction.')}},
  {ev:'orbit',skip:40,enter(){preset('tourStar');pick_(KI.planet)},txt:{vr:T('Baci planet bočno pokraj zvijezde, nježno, da uđe u orbitu.','Throw a planet gently sideways past the star so it goes into orbit.'),desk:T('Baci planet bočno pokraj zvijezde, kratkim povlačenjem, da uđe u orbitu.','Throw a planet sideways past the star with a short drag so it goes into orbit.')}},
  {ev:'eatStar',skip:40,enter(){if(!bodies.some(b=>starLike(b.k)))add(KI.star,C,V())},txt:{vr:T('Bočnom tipkom odaberi Crnu rupu i baci je u zvijezdu.','Use the grip button to pick the Black hole and throw it at the star.'),desk:T('Gore odaberi Crnu rupu i baci je u zvijezdu.','Pick the Black hole above and throw it at the star.')}},
- {ev:'arrive',arg:'sun',skip:45,txt:{vr:T('Vrijeme je za let! Usmjeri zraku na Sunce u daljini i stisni okidač, ili leti lijevom palicom. Cilj: Sunčev sustav.','Time to fly! Point the ray at the Sun in the distance and pull the trigger, or fly with the left stick. Goal: the Solar System.'),desk:T('Vrijeme je za let! Leti tipkama W A S D, ili klikni Idi: Sunčev sustav.','Time to fly! Use W A S D, or click Go to: Solar System.')}},
+ {ev:'arrive',arg:'sun',skip:45,txt:{vr:T('Vrijeme je za let! Pogledaj lijevu ruku i odaberi Sunčev sustav, ili usmjeri zraku na Sunce u daljini i stisni okidač.','Time to fly! Look at your left hand and pick the Solar System, or point the ray at the Sun in the distance and pull the trigger.'),desk:T('Vrijeme je za let! Leti tipkama W A S D, ili klikni Idi: Sunčev sustav.','Time to fly! Use W A S D, or click Go to: Solar System.')}},
  {ev:'info3',skip:45,txt:{vr:T('Usmjeri zraku iz kontrolera na tri planeta da saznaš nešto o njima.','Point the controller ray at three planets to learn about them.'),desk:T('Klikni na tri planeta ili Sunce da saznaš nešto o njima.','Click three planets or the Sun to learn about them.')}},
  {ev:'nova',skip:45,enter(){goTo('lab');preset('tourNova')},txt:{vr:T('Za kraj: uhvati jednog plavog diva okidačem i baci ga u drugoga!','For the finale: grab one blue giant with the trigger and throw it into the other!'),desk:T('Za kraj: klikni jednog plavog diva, povuci prema drugome i pusti!','For the finale: click one blue giant, drag towards the other and let go!')}},
  {auto:24,enter(){finish()},txt:{vr:()=>T(`Bravo! Riješio si ${tour.score} od 6 zadataka. Sad istražuj slobodno: probaj Horizont, vožnju na kometu ili odleti do galaksija (B ili Y)!`,`Well done! You completed ${tour.score} of 6 tasks. Now explore freely: try Horizon, the comet ride or fly to the galaxies (B or Y)!`),desk:()=>T(`Bravo! Riješio si ${tour.score} od 6 zadataka. Sad istražuj slobodno: probaj vožnju na kometu ili posjeti galaksije.`,`Well done! You completed ${tour.score} of 6 tasks. Now explore freely: try the comet ride or visit the galaxies.`)}}];
@@ -578,7 +580,7 @@ function renderTour(){
   if(!xr)return;
   if(frozen)panel.userData.set([tx(U.timeUpT),...(PARTNER?[BRAND]:[]),...wrap(tx(U.timeUp),36),...bl],50);
   else if(tour.on){const s=STEPS[tour.i];panel.userData.set([`${tx(U.step)} ${tour.i+1}/${STEPS.length}`,...(PARTNER&&(tour.i===0||last)?[BRAND]:[]),...wrap(stepText(),36),...(last?bl:[]),...(s.skip&&tour.skipShown?[L=='hr'?'A ili X: preskoči':'A or X: skip']:[])],last?48:56)}
-  else panel.userData.set([tx(U.free),L=='hr'?'Okidač: uhvati ili stvori tijelo i baci ga':'Trigger: grab or create a body and throw it',L=='hr'?'Bočna tipka: promijeni vrstu tijela':'Grip: change the body type',L=='hr'?'Lijeva palica: leti · pritisni je za turbo':'Left stick: fly · press it for turbo',L=='hr'?'Zraka na planet ili galaksiju + okidač: odleti onamo':'Ray at a planet or galaxy + trigger: fly there',L=='hr'?'A/X: scenarij · B/Y: odredište ili vožnja na kometu':'A/X: scenario · B/Y: destination or comet ride'],56);
+  else panel.userData.set([tx(U.free),L=='hr'?'Okidač: uhvati ili stvori tijelo i baci ga':'Trigger: grab or create a body and throw it',L=='hr'?'Bočna tipka: promijeni vrstu tijela':'Grip: change the body type',L=='hr'?'Lijeva palica: leti · pritisni je za turbo':'Left stick: fly · press it for turbo',L=='hr'?'Zraka na planet ili galaksiju + okidač: odleti onamo':'Ray at a planet or galaxy + trigger: fly there',L=='hr'?'Pogledaj lijevu ruku: izbornik odredišta':'Look at your left hand: destination menu',L=='hr'?'A/X: scenarij · B/Y: sljedeće odredište':'A/X: scenario · B/Y: next destination'],56);
 }
 function tickTour(dt){
   if(!tour.on)return;tour.t+=dt;const s=STEPS[tour.i];
@@ -606,7 +608,7 @@ function renderUI(){
   K.forEach((D,i)=>{const b=document.createElement('button');b.className='chip';b.dataset.k=i;b.title=tx(D.i);const s=document.createElement('span');s.className='sw';const col='#'+new THREE.Color(D.c).getHexString();s.style.background=D.t=='hole'?'#000':col;if(D.t=='hole')s.style.boxShadow='0 0 0 2px '+col;b.append(s,tx(D.n));b.onclick=()=>pick_(i);ty.append(b)});
   const sc=$('scens');sc.textContent='';for(const id of ['sustav','binar','pojas','rupa','nova']){const b=document.createElement('button');b.className='chip';b.textContent=tx(PRE[id].n);b.onclick=()=>userPreset(id);sc.append(b)}
   const de=$('dests');de.textContent='';for(const id of TRAVEL){const b=document.createElement('button');b.className='chip';b.textContent=tx(id=='ride'?U.ride:DEST[id].n);b.onclick=()=>goTo(id);de.append(b)}
-  $('igo').textContent=tx(U.goThere);document.querySelector('h1').textContent=PARTNER?BRAND:'Novarium VR';relabel.forEach(f=>f());pick_(kind);renderTour();renderMusic();showTime();checkVR();
+  $('igo').textContent=tx(U.goThere);drawMenu();document.querySelector('h1').textContent=PARTNER?BRAND:'Novarium VR';relabel.forEach(f=>f());pick_(kind);renderTour();renderMusic();showTime();checkVR();
 }
 $('lang').onclick=()=>{L=L=='hr'?'en':'hr';store.set('nv-lang',L);renderUI()};
 $('clear').onclick=clear;
@@ -614,6 +616,19 @@ $('music').onclick=()=>musicSet(!music.on);
 
 /* ---------- VR kontroleri ---------- */
 const rayGeo=new THREE.BufferGeometry().setFromPoints([V(),V(0,0,-1)]);
+const cmf=new XRControllerModelFactory();
+/* izbornik na zapešću: pojavi se kad pogledaš lijevu ruku, biraš zrakom desne */
+const MENU=['lab','sun','ride','hole','hz','m31','m51','m104','m87'];
+const mc=document.createElement('canvas');mc.width=768;mc.height=600;const mtex=new THREE.CanvasTexture(mc);mtex.colorSpace=THREE.SRGBColorSpace;
+const menu=new THREE.Mesh(new THREE.PlaneGeometry(.26,.26*600/768),new THREE.MeshBasicMaterial({map:mtex,transparent:true,depthTest:false,side:THREE.DoubleSide}));menu.renderOrder=12;menu.visible=false;scene.add(menu);
+let menuHover=-1;
+function drawMenu(){const x=mc.getContext('2d');x.clearRect(0,0,768,600);x.fillStyle='rgba(20,14,48,.94)';x.beginPath();x.roundRect(4,4,760,592,36);x.fill();x.strokeStyle='rgba(255,179,71,.8)';x.lineWidth=4;x.stroke();
+  x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffd27a';x.font='600 44px system-ui,sans-serif';x.fillText(tx(U.menuT),384,52);
+  MENU.forEach((id,i)=>{const c=i%3,r=Math.floor(i/3),bx=20+c*246,by=100+r*164,on=i===menuHover||id===region;
+    x.fillStyle=i===menuHover?'#ffb347':id===region?'rgba(111,227,208,.3)':'rgba(255,255,255,.08)';x.beginPath();x.roundRect(bx,by,234,150,22);x.fill();
+    x.fillStyle=i===menuHover?'#1a1030':'#ece8ff';x.font='500 36px system-ui,sans-serif';const lines=wrap(tx(id=='ride'?U.ride:DEST[id].n),12);lines.forEach((l,k)=>x.fillText(l,bx+117,by+75+(k-(lines.length-1)/2)*42))});
+  mtex.needsUpdate=true}
+function menuIndex(uv){const px=uv.x*768,py=(1-uv.y)*600;if(py<100)return-1;const c=Math.floor((px-20)/246),r=Math.floor((py-100)/164);return c>=0&&c<3&&r>=0&&r<3?r*3+c:-1}
 const grabPoint=c=>V(0,0,-.08).applyMatrix4(c.matrixWorld);
 const ray=new THREE.Raycaster();
 function nearestBody(p,max){let best=null,bd=1e9;for(const b of bodies){if(b.held)continue;const d=b.pos.distanceTo(p)-rad(b);if(d<max&&d<bd){bd=d;best=b}}return best}
@@ -622,15 +637,17 @@ for(let i=0;i<2;i++){
   const line=new THREE.Line(rayGeo,new THREE.LineBasicMaterial({color:0xffb347,transparent:true,opacity:.6}));line.scale.z=.25;c.add(line);
   const tip=new THREE.Mesh(geo.sph,new THREE.MeshBasicMaterial({color:0xffb347}));tip.scale.setScalar(.008);tip.position.z=-.08;c.add(tip);
   const lab=label(512,150,.17);lab.position.set(0,.06,-.03);c.add(lab);
-  c.userData={src:null,prev:V(),v:V(),held:null,lab,line,hover:null,hoverT:0,shown:null,b4:false,b5:false,turn:false};
+  c.userData={src:null,prev:V(),v:V(),held:null,lab,line,hover:null,hoverT:0,shown:null,b4:false,b5:false,turn:false,menuIdx:-1};
   c.addEventListener('connected',e=>{c.userData.src=e.data;c.visible=true;c.updateMatrixWorld();c.userData.prev.copy(grabPoint(c));pick_(kind)});
   c.addEventListener('disconnected',()=>{c.userData.src=null;c.visible=false});
-  c.addEventListener('selectstart',()=>{const u=c.userData;if(frozen)return;if(u.hover){const m=u.hover;showInfo(m);u.shown=m;jumpTo(m);return}
+  c.addEventListener('selectstart',()=>{const u=c.userData;if(frozen)return;
+    if(u.onMenu){if(u.menuIdx>=0){goTo(MENU[u.menuIdx]);menu.visible=false;u.onMenu=false;u.line.scale.z=.25;buzz(.4,60,c)}return}if(u.hover){const m=u.hover;showInfo(m);u.shown=m;jumpTo(m);return}
     if(region==='hz'){if(hzGrab(grabPoint(c))){u.hzHeld=true;buzz(.3,40,c)}return}
     const p=grabPoint(c);let b=nearestBody(p,.06);if(b){b.mine=true}else b=add(kind,p,V(),true);b.held=true;u.held=b;buzz(.3,40,c)});
   c.addEventListener('selectend',()=>{const u=c.userData,b=u.held;if(u.hzHeld){u.hzHeld=false;hzRelease(u.v.clone().clampLength(0,6));buzz(.5,60,c);return}if(!b)return;u.held=null;b.held=false;b.age=0;b.vel.copy(u.v).multiplyScalar(.7).clampLength(0,2);sfx.add(b.m,b.pos);aimAssist(b);buzz(.5,60,c);ev('throw')});
   c.addEventListener('squeezestart',()=>{pick_((kind+1)%K.length);say(tx(K[kind].n));buzz(.2,30,c)});
   rig.add(c);ctls.push(c);
+  const grip=renderer.xr.getControllerGrip(i);grip.add(cmf.createControllerModel(grip));rig.add(grip);
 }
 const flyV=V(),wish=V(),fwd=V(),right=V();let idle=0;const lastHead=V();
 function snapTurn(a){camera.getWorldPosition(tmp);rig.position.sub(tmp).applyAxisAngle(UP,a).add(tmp);rig.rotation.y+=a}
@@ -638,12 +655,23 @@ function vrInput(dt){
   wish.set(0,0,0);let active=false,turbo=false;
   camera.getWorldDirection(fwd);right.set(1,0,0).transformDirection(camera.matrixWorld);
   const single=ctls.filter(c=>c.userData.src).length===1;
+  camera.getWorldPosition(camW);
+  const lc=ctls.find(c=>c.userData.src&&c.userData.src.handedness==='left');
+  if(lc&&!frozen){lc.getWorldPosition(tmp);const d=tmp.distanceTo(camW),ang=tmp2.subVectors(tmp,camW).normalize().angleTo(fwd);
+    const show=d<.8&&ang<(menu.visible?.6:.42);if(show!==menu.visible){menu.visible=show;if(show){menuHover=-1;drawMenu();buzz(.15,20,lc)}}
+    if(menu.visible){menu.position.copy(tmp).add(V(0,.13,0));menu.lookAt(camW)}}else menu.visible=false;
   for(const c of ctls){const u=c.userData;if(!u.src)continue;
     const p=grabPoint(c);u.v.lerp(tmp.copy(p).sub(u.prev).divideScalar(Math.max(dt,1/120)),.4);u.prev.copy(p);
     if(u.held){u.held.pos.copy(p);u.held.vel.set(0,0,0)}
     if(u.hzHeld&&HZ.probe&&!HZ.probe.fly)HZ.probe.pos.copy(p);
+    // izbornik na zapešću ima prednost
+    u.menuIdx=-1;const wasMenu=u.onMenu;u.onMenu=false;
+    if(menu.visible&&c!==lc&&!u.held){c.getWorldPosition(tmp);ray.set(tmp,V(0,0,-1).transformDirection(c.matrixWorld));ray.far=3;const mh=ray.intersectObject(menu,false)[0];
+      if(mh){u.onMenu=true;u.menuIdx=menuIndex(mh.uv);u.line.scale.z=mh.distance;u.line.material.color.set(0xffb347);if(u.menuIdx!==menuHover){menuHover=u.menuIdx;drawMenu();if(menuHover>=0)buzz(.1,15,c)}
+        if(u.hover){u.hover=null;u.shown=null;updLab(c)}}}
     // pokazivanje na planete
-    if(!u.held){c.getWorldPosition(tmp);ray.set(tmp,V(0,0,-1).transformDirection(c.matrixWorld));ray.far=500;const h=ray.intersectObjects(pick,false)[0];
+    if(wasMenu&&!u.onMenu){u.line.scale.z=.25;if(menuHover>=0){menuHover=-1;if(menu.visible)drawMenu()}}
+    if(!u.held&&!u.onMenu){c.getWorldPosition(tmp);ray.set(tmp,V(0,0,-1).transformDirection(c.matrixWorld));ray.far=500;const h=ray.intersectObjects(pick,false)[0];
       if(h){u.line.scale.z=h.distance;u.line.material.color.set(0x6fe3d0);if(u.hover!==h.object){u.hover=h.object;u.hoverT=0;updLab(c)}u.hoverT+=dt;if(u.hoverT>.5&&u.shown!==h.object){u.shown=h.object;showInfo(h.object)}}
       else if(u.hover){u.hover=null;u.shown=null;u.line.scale.z=.25;u.line.material.color.set(0xffb347);updLab(c)}}
     const gp=u.src.gamepad;if(!gp)continue;
@@ -679,6 +707,30 @@ async function enterVR(){
 let vrOK=null;
 async function checkVR(){const b=$('vr');if(vrOK===null){b.textContent=tx(U.vrCheck);try{vrOK=!!navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')}catch(e){vrOK=false}}
   if(vrOK){b.disabled=false;b.textContent=tx(U.vrGo);b.onclick=enterVR}else{b.disabled=true;b.textContent=tx(U.vrNo);b.title=tx(U.vrNoTitle)}}
+
+/* ---------- kontroler igraće konzole na računalu (npr. PS5 ili Xbox) ---------- */
+const gpPrev=[];let gpSeen=false;
+function padThrow(){camera.getWorldDirection(fwd);
+  if(region==='hz'){if(hzGrab(HZ_O.clone())){const aim=camera.position.clone().addScaledVector(fwd,8);hzRelease(aim.sub(HZ_O).normalize().multiplyScalar(4))}return}
+  const p=camera.position.clone().addScaledVector(fwd,Math.min(1.2,camera.position.distanceTo(controls.target)));const b=add(kind,p,fwd.clone().multiplyScalar(.35),true);aimAssist(b);sfx.add(b.m,b.pos);ev('throw')}
+function gamepad(dt){
+  const gp=[...(navigator.getGamepads?.()||[])].filter(g=>g&&g.connected).sort((a,b)=>(b.mapping==='standard')-(a.mapping==='standard'))[0];if(!gp)return;
+  if(!gpSeen){gpSeen=true;say(tx(U.pad))}
+  const dz=v=>Math.abs(v)<.15?0:v,b=i=>!!gp.buttons[i]?.pressed,edge=i=>{const p=b(i),was=gpPrev[i];gpPrev[i]=p;return p&&!was};
+  const e0=edge(0),e1=edge(1),e2=edge(2),e3=edge(3);
+  const rx=dz(gp.axes[2]||0),ry=dz(gp.axes[3]||0);
+  if((rx||ry)&&!ride){const off=V().subVectors(controls.target,camera.position);off.applyAxisAngle(UP,-rx*dt*1.8);
+    const ax=V().crossVectors(off,UP).normalize(),o2=off.clone().applyAxisAngle(ax,-ry*dt*1.4);if(Math.abs(o2.clone().normalize().y)<.95)off.copy(o2);
+    controls.target.copy(camera.position).add(off);camAnim=null}
+  const lx=dz(gp.axes[0]||0),ly=dz(gp.axes[1]||0),upd=(b(5)?1:0)-(b(4)?1:0);
+  if((lx||ly||upd)&&!ride&&!frozen){camera.getWorldDirection(fwd);right.crossVectors(fwd,UP).normalize();wish.set(0,0,0).addScaledVector(fwd,-ly).addScaledVector(right,lx);wish.y+=upd;
+    wish.multiplyScalar((b(10)?20:2.5)*dt);camera.position.add(wish);controls.target.add(wish);camAnim=null}
+  if(frozen)return;
+  if(e0)padThrow();
+  if(e2){pick_((kind+1)%K.length);say(tx(K[kind].n))}
+  if(e3)goTo(TRAVEL[(TRAVEL.indexOf(region)+1)%TRAVEL.length]);
+  if(e1){if(tour.on){const st=STEPS[tour.i];if(st.skip&&tour.skipShown)nextStep(false)}else{const ks=['sustav','binar','pojas','rupa','nova'];userPreset(ks[(ks.indexOf(preKey)+1)%ks.length])}}
+}
 
 /* ---------- miš, dodir i tipkovnica ---------- */
 const ndc=new THREE.Vector2(),plane=new THREE.Plane(),ptrs=new Set();let drag=null;
@@ -722,7 +774,7 @@ renderUI();startTour();
 const clock=new THREE.Clock();let accT=0,tick=0;
 renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),.05),xr=renderer.xr.isPresenting,now=performance.now();
-  if(xr)vrInput(dt);else keyFly(dt);
+  if(xr)vrInput(dt);else{keyFly(dt);gamepad(dt)}
   tickTravel(dt);tickRide(dt);
   accT+=dt;let n=0;while(accT>=DT&&n<6){accT-=DT;step(DT);hzStep(DT);n++}if(n==6)accT=0;
   camera.getWorldPosition(camW);sky.position.copy(camW);tick^=1;listen();tickMusic(dt);tickSession(now);
@@ -743,7 +795,7 @@ renderer.setAnimationLoop(()=>{
   if(!xr)controls.update();
   renderer.render(scene,camera);
 });
-if(/[?&]debug/.test(location.search))window.__nv={hzLoad,HZ,stG,HZ_O,aimAssist,camera,tour,startRide,finish,goTo,bodies:()=>bodies,ev,STEPS,showInfo,pick,K,KI,add,C};
+if(/[?&]debug/.test(location.search))window.__nv={menu,drawMenu,hzLoad,HZ,stG,HZ_O,aimAssist,camera,tour,startRide,finish,goTo,bodies:()=>bodies,ev,STEPS,showInfo,pick,K,KI,add,C};
 }
 </script>
 </body>
