@@ -105,9 +105,9 @@ renderer.setSize(innerWidth,innerHeight,false);
 renderer.xr.enabled=true;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x05030f);
 const rig=new THREE.Group();scene.add(rig);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.01,1500);rig.add(camera);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.01,6000);rig.add(camera);
 const controls=new OrbitControls(camera,canvas);
-controls.enableDamping=true;controls.minDistance=.3;controls.maxDistance=260;
+controls.enableDamping=true;controls.minDistance=.3;controls.maxDistance=2500;
 controls.mouseButtons={LEFT:null,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
 controls.touches={ONE:null,TWO:THREE.TOUCH.DOLLY_ROTATE};
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -134,7 +134,7 @@ const sky=new THREE.Group();scene.add(sky);
   for(let i=0;i<N;i++){const d=V().randomDirection().multiplyScalar(60+Math.random()*40);p.set([d.x,d.y,d.z],i*3);const k=cols[i%4],b=.35+Math.random()*.65;c.set([k.r*b,k.g*b,k.b*b],i*3)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));
   sky.add(new THREE.Points(g,new THREE.PointsMaterial({size:.35,map:GLOW,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
-  for(const [d,col,s] of [[V(-25,12,-50),0x7a3cc8,70],[V(36,-8,-44),0x2a6fb0,60],[V(8,28,40),0xb03a7c,72],[V(-40,-16,20),0x2b8f9a,56]]){const n=glow(col,s,.3);n.position.copy(d);sky.add(n)}
+  for(const [d,col,s] of [[V(-25,12,-50),0x7a3cc8,70],[V(36,-8,-44),0x2a6fb0,60],[V(8,28,40),0xb03a7c,72],[V(-40,-16,20),0x2b8f9a,56]]){const n=glow(col,s,.12);n.position.copy(d);sky.add(n)}
 }
 const floor=new THREE.Mesh(new THREE.RingGeometry(.42,.45,64),new THREE.MeshBasicMaterial({color:0x6fe3d0,transparent:true,opacity:.25,side:THREE.DoubleSide}));
 floor.rotation.x=-Math.PI/2;floor.position.y=.005;rig.add(floor);
@@ -283,11 +283,12 @@ pick.push(giant.userData.core);
 const eyeFor=(target,dist)=>target.clone().add(V(0,1.6,0).sub(target).normalize().multiplyScalar(dist));
 const DEST={
   lab:{n:T('Laboratorij','Lab'),look:C,eye:V(0,1.6,0),desk:()=>labView()},
-  sun:{n:T('Sunčev sustav','Solar System'),look:S,eye:V(0,2.2,-6.5),desk:()=>({pos:S.clone().add(V(0,4.5,9.5)),target:S.clone()})},
+  sun:{n:T('Sunčev sustav','Solar System'),hello:T('Sunčev sustav, usred Mliječne staze. Svijetla pruga na nebu je naša galaksija, a sjaj u njoj je njezino središte. Pokaži na maglice i zvijezde.','The Solar System, inside the Milky Way. The bright band in the sky is our galaxy, and the glow in it is its centre. Point at the nebulae and stars.'),look:S,eye:V(0,2.2,-6.5),desk:()=>({pos:S.clone().add(V(0,4.5,9.5)),target:S.clone()})},
   hole:{n:T('Crna rupa','Black hole'),look:H,eye:eyeFor(H,8),desk:()=>({pos:eyeFor(H,9),target:H.clone()})}};
 for(const [id,d] of Object.entries(DEST)){if(id=='lab')continue;const s=label(1024,140,id=='sun'?3.2:4);s.position.copy(d.look).add(V(0,id=='sun'?3.2:6.5,0));scene.add(s);relabel.push(()=>s.userData.set([tx(d.n)],80,true))}
 
 /* ---------- galaksije u daljini ---------- */
+const GALX=6,GALR=3;
 const GAL=[
  {id:'m31',n:T('Andromeda','Andromeda'),pos:V(-120,40,-200),R:45,type:'spiral',arms:2,wind:3.2,tilt:[1.1,0,.5],cols:['#fff1d0','#9fc4ff','#ff9ccf'],
   f:T('Najbliža velika galaksija, udaljena oko 2,5 milijuna svjetlosnih godina. Ima oko bilijun zvijezda, a za 4 do 5 milijardi godina sudarit će se s Mliječnom stazom.','The nearest large galaxy, about 2.5 million light years away. It has around a trillion stars and will collide with the Milky Way in 4 to 5 billion years.')},
@@ -297,6 +298,7 @@ const GAL=[
   f:T('Galaksija Sombrero izgleda kao meksički šešir zbog sjajne jezgre i tamnog pojasa prašine. U središtu ima crnu rupu od oko milijardu Sunčevih masa.','The Sombrero Galaxy looks like a Mexican hat because of its bright core and dark dust lane. At its centre is a black hole of about a billion solar masses.')},
  {id:'m87',n:T('M87','M87'),pos:V(-210,-35,70),R:26,type:'elliptical',cols:['#ffe2b0','#ffc98a','#fff4dc'],
   f:T('Golema eliptična galaksija. Njezina crna rupa M87* prva je ikad snimljena, 2019. Iz središta izbija mlaz čestica dug oko 5000 svjetlosnih godina.','A giant elliptical galaxy. Its black hole, M87*, was the first ever imaged, in 2019. A jet of particles about 5,000 light years long shoots from its centre.')}];
+for(const g of GAL){g.pos.multiplyScalar(GALX);g.R*=GALR}
 function galaxyPoints(g,N){
   const p=new Float32Array(N*3),c=new Float32Array(N*3),cs=g.cols.map(h=>new THREE.Color(h)),col=new THREE.Color(),gs=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
   for(let i=0;i<N;i++){let x,y,z;
@@ -323,8 +325,9 @@ for(const g of GAL){
 }
 
 /* ---------- Mliječna staza: naša galaksija, Sunčev sustav je u njoj ---------- */
-const MWC=V(40,-140,40),MWR=55,KPC=MWR/15,mw=new THREE.Group();mw.position.copy(MWC);mw.rotation.y=.4;scene.add(mw);
-{const N=17000,p=new Float32Array(N*3),c=new Float32Array(N*3),core=new THREE.Color('#ffe6bd'),arm=new THREE.Color('#a9c6ff'),pink=new THREE.Color('#ff94c4'),col=new THREE.Color(),gs=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+const MWR=400,KPC=MWR/15,SUNPOS=V(0,0,8.2*KPC),mw=new THREE.Group();mw.rotation.set(-.3,0,.3);mw.position.copy(S).sub(SUNPOS.clone().applyEuler(mw.rotation));scene.add(mw);mw.updateMatrixWorld();let mwHalo;
+const MWC=mw.position.clone();   // Sunčev sustav je unutar galaksije, na pravom mjestu u Orionovu kraku
+{const N=34000,p=new Float32Array(N*3),c=new Float32Array(N*3),core=new THREE.Color('#ffe6bd'),arm=new THREE.Color('#a9c6ff'),pink=new THREE.Color('#ff94c4'),col=new THREE.Color(),gs=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
   for(let i=0;i<N;i++){let x,y,z;const u=Math.random();
     if(u<.12){x=gs()*MWR*.1;y=gs()*MWR*.07;z=gs()*MWR*.1;col.copy(core)}                                  // izbočina u središtu
     else if(u<.22){const t=(Math.random()-.5)*2;x=t*MWR*.27+gs()*1.2;z=gs()*MWR*.05;y=gs()*MWR*.03;col.copy(core)} // prečka
@@ -332,60 +335,61 @@ const MWC=V(40,-140,40),MWR=55,KPC=MWR/15,mw=new THREE.Group();mw.position.copy(
     else{const t=Math.pow(Math.random(),.8),n=Math.floor(Math.random()*4),disk=Math.random()<.3,r=MWR*(.25+.75*t)*(1+(Math.random()-.5)*.2),
       a=disk?Math.random()*Math.PI*2:n*Math.PI/2+Math.log(r/(MWR*.25))*3.6+gs()*.32;x=Math.cos(a)*r;z=Math.sin(a)*r;y=gs()*MWR*.03*(1.2-t);
       col.copy(core).lerp(arm,Math.min(1,t*1.6));if(!disk&&Math.random()<.05)col.copy(pink)}
-    const b=.3*(.5+Math.random()*.5);p.set([x,y,z],i*3);c.set([col.r*b,col.g*b,col.b*b],i*3)}
+    const ds=Math.hypot(x-SUNPOS.x,y-SUNPOS.y,z-SUNPOS.z);if(ds<75){i--;continue}   // prazan mjehur oko Sunca, da zvijezde ne lebde među planetima
+    const b=.38*(.5+Math.random()*.5);p.set([x,y,z],i*3);c.set([col.r*b,col.g*b,col.b*b],i*3)}
   const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(p,3));bg.setAttribute('color',new THREE.BufferAttribute(c,3));
-  mw.add(new THREE.Points(bg,new THREE.PointsMaterial({size:MWR*.011,map:GLOW,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})),glow('#ffe2b0',MWR*.45,.5),glow('#9fbcff',MWR*2.2,.1))}
+  mw.add(new THREE.Points(bg,new THREE.PointsMaterial({size:2.6,map:GLOW,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})),glow('#ffe2b0',MWR*.5,.6));mwHalo=glow('#9fbcff',MWR*2.2,.1);mw.add(mwHalo)}
 function cloud(cols,n,size,flat=1){const g=new THREE.Group(),gs=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
   for(let i=0;i<n;i++){const s=glow(cols[i%cols.length],size*(.5+Math.random()*.7),.45);s.position.set(gs()*size*.5,gs()*size*.35*flat,gs()*size*.5);g.add(s)}return g}
 function starBall(col,N,R,b=.5){const p=new Float32Array(N*3),gs=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;for(let i=0;i<N;i++)p.set([gs()*R,gs()*R,gs()*R],i*3);
   const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(p,3));return new THREE.Points(bg,new THREE.PointsMaterial({size:R*.09,map:GLOW,color:col,transparent:true,opacity:b,depthWrite:false,blending:THREE.AdditiveBlending}))}
-const SUNPOS=V(0,0,8.2*KPC);
-function galPos(d,l,b){const dd=d<1?2.8+d*8:d*KPC,L=l*Math.PI/180,B=b*Math.PI/180;return SUNPOS.clone().add(V(Math.sin(L)*Math.cos(B)*dd,Math.sin(B)*dd,-Math.cos(L)*Math.cos(B)*dd))}
+function galPos(d,l,b){const dd=d<1?24+d*45:d*KPC,L=l*Math.PI/180,B=b*Math.PI/180;return SUNPOS.clone().add(V(Math.sin(L)*Math.cos(B)*dd,Math.sin(B)*dd,-Math.cos(L)*Math.cos(B)*dd))}
 const MWO=[
- {id:'sol',pos:SUNPOS,s:1.3,n:T('Sunčev sustav · ovdje si','Solar System · you are here'),
+ {id:'sol',k:1,pos:SUNPOS,s:14,n:T('Sunčev sustav · ovdje si','Solar System · you are here'),
   f:T('Sunce je jedna od 100 do 400 milijardi zvijezda Mliječne staze. Nalazi se u Orionovu kraku, oko 26 000 svjetlosnih godina od središta, i jedan krug oko središta napravi za oko 230 milijuna godina.','The Sun is one of 100 to 400 billion stars in the Milky Way. It sits in the Orion Arm, about 26,000 light years from the centre, and takes about 230 million years to go once around it.'),
-  make:()=>{const g=new THREE.Group();g.add(glow('#ffd36b',1.1,1),glow('#ffb347',2.6,.3));const ring=new THREE.Mesh(new THREE.TorusGeometry(.9,.05,8,64),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.9}));ring.rotation.x=Math.PI/2;g.add(ring);g.userData.ring=ring;return g}},
- {id:'sgr',pos:V(),s:1.6,n:T('Strijelac A*','Sagittarius A*'),
+  make:()=>{const g=new THREE.Group();g.add(glow('#ffd36b',8,1),glow('#ffb347',20,.3));const ring=new THREE.Mesh(new THREE.TorusGeometry(14,.8,8,64),new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.9}));ring.rotation.x=Math.PI/2;g.add(ring);g.userData.ring=ring;return g}},
+ {id:'sgr',k:1,pos:V(),s:8,n:T('Strijelac A*','Sagittarius A*'),
   f:T('Supermasivna crna rupa u središtu naše galaksije, oko 4 milijuna Sunčevih masa. Prvi put snimljena 2022. Udaljena je oko 26 000 svjetlosnih godina.','The supermassive black hole at the centre of our galaxy, about 4 million solar masses. First imaged in 2022. It is about 26,000 light years away.'),
-  make:()=>{const g=makeObj(KI.smbh);g.scale.setScalar(6);return g}},
- {id:'m42',pos:galPos(.41,209,-19),s:1.3,n:T('Orionova maglica','Orion Nebula'),
+  make:()=>{const g=makeObj(KI.smbh);g.scale.setScalar(40);return g}},
+ {id:'m42',k:5,pos:galPos(.41,209,-19),s:1.3,n:T('Orionova maglica','Orion Nebula'),
   f:T('Oblak plina i prašine u kojem se upravo rađaju nove zvijezde, udaljen oko 1340 svjetlosnih godina. Vidi se i golim okom, ispod Orionova pojasa.','A cloud of gas and dust where new stars are being born, about 1,340 light years away. You can see it with the naked eye below Orion\'s Belt.'),
   make:()=>{const g=cloud(['#ff6fa8','#ff9ccf','#7fd6ff','#b98cff'],9,2.2);g.add(starBall(0xdff0ff,40,.5,.9));return g}},
- {id:'bet',pos:galPos(.17,200,-9),s:.9,n:T('Betelgeuse','Betelgeuse'),
+ {id:'bet',k:5,pos:galPos(.17,200,-9),s:.9,n:T('Betelgeuse','Betelgeuse'),
   f:T('Crveni superdiv u Orionu, oko 550 svjetlosnih godina daleko. Kad bi bio na mjestu Sunca, progutao bi Marsovu orbitu. Jednog dana eksplodirat će kao supernova.','A red supergiant in Orion, about 550 light years away. In place of the Sun it would swallow the orbit of Mars. One day it will explode as a supernova.'),
   make:()=>{const g=makeObj(KI.redgiant);g.scale.setScalar(3);return g}},
- {id:'m45',pos:galPos(.136,167,-23),s:1,n:T('Plejade','Pleiades'),
+ {id:'m45',k:5,pos:galPos(.136,167,-23),s:1,n:T('Plejade','Pleiades'),
   f:T('Otvoreni skup mladih plavih zvijezda, oko 444 svjetlosne godine daleko. Zovu ih i Vlašići. Golim okom vidi se njih šest ili sedam.','An open cluster of young blue stars about 444 light years away, also called the Seven Sisters. You can see six or seven of them with the naked eye.'),
   make:()=>{const g=new THREE.Group();for(let i=0;i<9;i++){const s=glow('#bcd6ff',.5+Math.random()*.5,1);s.position.set((Math.random()-.5)*1.6,(Math.random()-.5)*.8,(Math.random()-.5)*1.6);g.add(s)}g.add(cloud(['#7fa8ff'],4,1.8,.6));return g}},
- {id:'m1',pos:galPos(2,185,-6),s:1.1,n:T('Rakova maglica','Crab Nebula'),
+ {id:'m1',k:5,pos:galPos(2,185,-6),s:1.1,n:T('Rakova maglica','Crab Nebula'),
   f:T('Ostatak supernove koju su kineski astronomi vidjeli 1054. godine, tri tjedna i danju. U središtu je pulsar koji se okrene 30 puta u sekundi.','The remains of a supernova seen by Chinese astronomers in 1054, visible even in daylight for three weeks. At its centre is a pulsar spinning 30 times a second.'),
   make:()=>{const g=cloud(['#ff8a4a','#7dffb0','#ffcf6b'],8,1.8);const ps=glow('#e8f4ff',.6,1);g.add(ps);g.userData.pulse=ps;return g}},
- {id:'eta',pos:galPos(2.3,287.6,-.6),s:1.1,n:T('Eta Carinae','Eta Carinae'),
+ {id:'eta',k:5,pos:galPos(2.3,287.6,-.6),s:1.1,n:T('Eta Carinae','Eta Carinae'),
   f:T('Jedna od najmasivnijih poznatih zvijezda, oko 100 Sunčevih masa, udaljena oko 7500 svjetlosnih godina. U 19. stoljeću izbacila je dva golema oblaka plina.','One of the most massive known stars, around 100 solar masses, about 7,500 light years away. In the 19th century it threw off two huge clouds of gas.'),
   make:()=>{const g=new THREE.Group();g.add(glow('#ffffff',.8,1),glow('#ffd9b0',2,.5));for(const sg of[1,-1]){const l=cloud(['#ffb38a','#ff8f6a'],4,1);l.position.y=sg*.9;g.add(l)}return g}},
- {id:'cyg',pos:galPos(2.2,71.3,3),s:1,n:T('Cygnus X-1','Cygnus X-1'),
+ {id:'cyg',k:5,pos:galPos(2.2,71.3,3),s:1,n:T('Cygnus X-1','Cygnus X-1'),
   f:T('Prva crna rupa koju su znanstvenici potvrdili, 1970-ih. Ima oko 21 Sunčevu masu i krade plin od plavog superdiva s kojim kruži. Udaljena je oko 7200 svjetlosnih godina.','The first black hole scientists confirmed, in the 1970s. It has about 21 solar masses and pulls gas from the blue supergiant it orbits. It is about 7,200 light years away.'),
   make:()=>{const g=new THREE.Group();const h=makeObj(KI.hole);h.scale.setScalar(6);h.position.x=-.5;const st=makeObj(KI.bluegiant);st.scale.setScalar(3);st.position.x=.7;g.add(h,st);return g}},
- {id:'wcen',pos:galPos(5.4,309,15),s:1.6,n:T('Omega Centauri','Omega Centauri'),
+ {id:'wcen',k:10,pos:galPos(5.4,309,15),s:1.6,n:T('Omega Centauri','Omega Centauri'),
   f:T('Najveći kuglasti skup Mliječne staze, s oko 10 milijuna starih zvijezda, udaljen oko 17 000 svjetlosnih godina. Možda je ostatak male galaksije koju je naša progutala.','The largest globular cluster in the Milky Way, with about 10 million old stars, about 17,000 light years away. It may be what is left of a small galaxy ours swallowed.'),
   make:()=>{const g=starBall(0xffe2a8,1200,.9,.55);const o=new THREE.Group();o.add(g,glow('#ffe2a8',2.2,.6));return o}},
- {id:'lmc',pos:V(-48,-26,-40),s:5,n:T('Veliki Magellanov oblak','Large Magellanic Cloud'),
+ {id:'lmc',k:14,pos:V(-330,-260,-300),s:5,n:T('Veliki Magellanov oblak','Large Magellanic Cloud'),
   f:T('Mala galaksija koja kruži oko naše, oko 160 000 svjetlosnih godina daleko. Vidi se golim okom s južne polutke.','A small galaxy orbiting ours, about 160,000 light years away. It is visible to the naked eye from the southern hemisphere.'),
   make:()=>{const g=galaxyPoints({type:'elliptical',R:6,cols:['#dfe8ff','#a9c6ff','#ff9cc8']},1800);g.scale.set(1.4,.6,1);const o=new THREE.Group();o.add(g,glow('#cfe0ff',8,.25));return o}},
- {id:'smc',pos:V(-36,-38,-62),s:3.5,n:T('Mali Magellanov oblak','Small Magellanic Cloud'),
+ {id:'smc',k:14,pos:V(-250,-360,-430),s:3.5,n:T('Mali Magellanov oblak','Small Magellanic Cloud'),
   f:T('Još manja susjedna galaksija, oko 200 000 svjetlosnih godina daleko. Zajedno s Velikim Magellanovim oblakom polako ga privlači Mliječna staza.','An even smaller neighbouring galaxy, about 200,000 light years away. Together with the Large Magellanic Cloud it is slowly being pulled in by the Milky Way.'),
   make:()=>{const g=galaxyPoints({type:'elliptical',R:4,cols:['#dfe8ff','#b9cfff','#ffb3d6']},900);g.scale.set(1.3,.6,.8);const o=new THREE.Group();o.add(g,glow('#cfe0ff',5,.25));return o}}];
-for(const o of MWO){o.obj=o.make();o.obj.position.copy(o.pos);mw.add(o.obj);
+for(const o of MWO){o.obj=o.make();o.obj.scale.multiplyScalar(o.k);o.s*=o.k;o.obj.position.copy(o.pos);mw.add(o.obj);
   const hit=new THREE.Mesh(geo.sph,new THREE.MeshBasicMaterial({visible:false}));hit.scale.setScalar(o.s);hit.position.copy(o.pos);mw.add(hit);hit.userData.info={n:o.n,f:o.f};pick.push(hit);o.hit=hit;
-  o.lab=label(1024,140,6);o.lab.position.copy(o.pos).add(V(0,o.s*1.4,0));mw.add(o.lab);relabel.push(()=>o.lab.userData.set([tx(o.n)],o.id=='sol'?90:80,true))}
+  o.lab=label(1024,140,6);o.lab.position.copy(o.pos).add(V(0,o.s*1.3,0));mw.add(o.lab);relabel.push(()=>o.lab.userData.set([tx(o.n)],o.id=='sol'?90:80,true))}
 const MWSOL=MWO[0],mwHit=new THREE.Mesh(geo.sph,new THREE.MeshBasicMaterial({visible:false}));mwHit.scale.setScalar(MWR*.8);mwHit.position.copy(MWC);scene.add(mwHit);
 mwHit.userData.info={n:T('Mliječna staza','Milky Way'),f:T('Naša galaksija: prečkasta spirala promjera oko 100 000 svjetlosnih godina, sa 100 do 400 milijardi zvijezda. Sunčev sustav je u njoj, otprilike na pola puta od središta do ruba.','Our galaxy: a barred spiral about 100,000 light years across, with 100 to 400 billion stars. The Solar System is inside it, roughly halfway from the centre to the edge.')};
 const mwLab=label(1024,140,MWR*.8);mwLab.position.copy(MWC).add(V(0,MWR*.5,0));scene.add(mwLab);relabel.push(()=>mwLab.userData.set([tx(mwHit.userData.info.n)],80,true));
-{const e=MWC.clone().add(V(0,MWR*.75,MWR*1.45));
- DEST.mw={n:T('Mliječna staza','Milky Way'),hello:T('Mliječna staza, naša galaksija. Žuti krug je Sunčev sustav: tu si ti. Pokaži na bilo što za podatke.','The Milky Way, our galaxy. The yellow circle is the Solar System: that is you. Point at anything for facts.'),look:MWC,eye:e,desk:()=>({pos:e.clone(),target:MWC.clone()})}}
-function tickMW(t){const far=camW.distanceTo(MWC)>MWR*2.4,i=pick.indexOf(mwHit);if(far&&i<0)pick.push(mwHit);else if(!far&&i>=0)pick.splice(i,1);
-  mwLab.visible=far;const sc=1+.25*Math.sin(t*3);MWSOL.obj.userData.ring.scale.set(sc,sc,sc);
-  for(const o of MWO){const d=camW.distanceTo(tmp.copy(o.pos).applyMatrix4(mw.matrixWorld));o.lab.visible=!far&&d>o.s*2.2;const k=Math.min(18,Math.max(1.2,d*.15));o.lab.scale.set(k,k*140/1024,1);
+{const e=mw.localToWorld(V(0,MWR*.9,MWR*1.5));
+ DEST.mw={n:T('Mliječna staza','Milky Way'),hello:T('Mliječna staza izvana. Žuti krug je Sunčev sustav: tu živimo. Pokaži na bilo što za podatke.','The Milky Way from outside. The yellow circle is the Solar System: that is where we live. Point at anything for facts.'),look:MWC,eye:e,desk:()=>({pos:e.clone(),target:MWC.clone()})}}
+function pickIf(m,on){const i=pick.indexOf(m);if(on&&i<0)pick.push(m);else if(!on&&i>=0)pick.splice(i,1)}
+function tickMW(t){const dc=camW.distanceTo(MWC),far=dc>MWR*3,awayFromSun=camW.distanceTo(S)>60;pickIf(mwHit,far);pickIf(MWSOL.hit,awayFromSun&&!far);
+  mwLab.visible=far;mwHalo.visible=dc>MWR*1.15;MWSOL.obj.visible=awayFromSun;const sc=1+.25*Math.sin(t*3);MWSOL.obj.userData.ring.scale.set(sc,sc,sc);
+  for(const o of MWO){const d=camW.distanceTo(tmp.copy(o.pos).applyMatrix4(mw.matrixWorld));o.lab.visible=!far&&d>o.s*2.2&&(o.id!=='sol'||awayFromSun);const k=Math.min(80,Math.max(1.2,d*.11));o.lab.scale.set(k,k*140/1024,1);
     if(o.obj.userData.pulse)o.obj.userData.pulse.material.opacity=.4+.6*Math.abs(Math.sin(t*94))}}
 const TRAVEL=['lab','sun','mw','ride','hole','hz',...GAL.map(g=>g.id)];
 /* brze zrake zvijezda dok putuješ daleko (samo na zaslonu) */
@@ -561,7 +565,7 @@ function startRide(){if(ride||frozen)return;sfx.warp();camAnim=null;
   if(renderer.xr.isPresenting)fadeS={t:0,done:false,go:()=>{const p0=RIDE.points[0];rig.rotation.set(0,Math.atan2(-(S.x-p0.x),-(S.z-p0.z)),0);flyV.set(0,0,0);go()}};else go()}
 function stopRide(){if(!ride)return;ride=null;rideComet.visible=false}
 function tickRide(dt){if(!ride)return;ride.t+=dt/55;const e=ride.t<1?.5-.5*Math.cos(Math.PI*ride.t):1;placeRide(Math.min(e,1));if(ride.t>=1){stopRide();say(tx(U.rideEnd));ev('ride')}}
-function regionAt(p){if(p.distanceTo(HZ_O)<7)return'hz';if(p.distanceTo(S)<12.5)return'sun';if(p.distanceTo(H)<14)return'hole';if(p.distanceTo(C)<5)return'lab';if(p.distanceTo(MWC)<MWR*2.2)return'mw';for(const g of GAL)if(p.distanceTo(g.pos)<g.R*3.2)return g.id;return null}
+function regionAt(p){if(p.distanceTo(HZ_O)<7)return'hz';if(p.distanceTo(S)<12.5)return'sun';if(p.distanceTo(H)<14)return'hole';if(p.distanceTo(C)<5)return'lab';{const d=p.distanceTo(MWC);if(d>MWR*1.15&&d<MWR*3)return'mw'}for(const g of GAL)if(p.distanceTo(g.pos)<g.R*3.2)return g.id;return null}
 let region='lab',lastClose=0;
 function tickRegion(now){
   const r=regionAt(camW);
@@ -863,7 +867,7 @@ renderer.setAnimationLoop(()=>{
   if(!xr)controls.update();
   renderer.render(scene,camera);
 });
-if(/[?&]debug/.test(location.search))window.__nv={menu,drawMenu,MWO,MWC,mw,hzLoad,HZ,stG,HZ_O,aimAssist,camera,tour,startRide,finish,goTo,bodies:()=>bodies,ev,STEPS,showInfo,pick,K,KI,add,C};
+if(/[?&]debug/.test(location.search))window.__nv={controls,menu,drawMenu,MWO,MWC,mw,hzLoad,HZ,stG,HZ_O,aimAssist,camera,tour,startRide,finish,goTo,bodies:()=>bodies,ev,STEPS,showInfo,pick,K,KI,add,C};
 }
 </script>
 </body>
