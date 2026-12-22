@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Novarium VR</title>
-<meta name="claude:search" content="Novarium VR je 3D svemir za VR naočale i preglednik: rukom hvataš i bacaš planete, zvijezde, komete i crne rupe, letiš do Sunčeva sustava s osam planeta i do supermasivne crne rupe, a vođeni uvod vodi kroz orbite i supernovu, s vožnjom na kometu, glazbom i dnevnom rang-listom. Radi preko WebXR-a na naočalama poput Meta Questa, a na računalu i mobitelu kao 3D prikaz, na hrvatskom i engleskom.">
+<meta name="claude:search" content="Novarium VR je 3D svemir za VR naočale i preglednik: rukom hvataš i bacaš planete, zvijezde, komete i crne rupe, letiš do Sunčeva sustava s osam planeta i do supermasivne crne rupe, a vođeni uvod vodi kroz orbite i supernovu, s vožnjom na kometu, četiri galaksije u daljini, glazbom i dnevnom rang-listom. Radi preko WebXR-a na naočalama poput Meta Questa, a na računalu i mobitelu kao 3D prikaz, na hrvatskom i engleskom.">
 <meta name="description" content="Svemir oko tebe: hvataj zvijezde, leti do Sunčeva sustava i izazovi supernovu u VR-u.">
 <link rel="icon" href="../icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&display=swap" rel="stylesheet">
@@ -99,7 +99,7 @@ renderer.setSize(innerWidth,innerHeight,false);
 renderer.xr.enabled=true;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x05030f);
 const rig=new THREE.Group();scene.add(rig);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.01,200);rig.add(camera);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.01,1500);rig.add(camera);
 const controls=new OrbitControls(camera,canvas);
 controls.enableDamping=true;controls.minDistance=.3;controls.maxDistance=25;
 controls.mouseButtons={LEFT:null,MIDDLE:THREE.MOUSE.DOLLY,RIGHT:THREE.MOUSE.ROTATE};
@@ -281,6 +281,48 @@ const DEST={
   hole:{n:T('Crna rupa','Black hole'),look:H,eye:eyeFor(H,8),desk:()=>({pos:eyeFor(H,9),target:H.clone()})}};
 for(const [id,d] of Object.entries(DEST)){if(id=='lab')continue;const s=label(1024,140,id=='sun'?3.2:4);s.position.copy(d.look).add(V(0,id=='sun'?3.2:6.5,0));scene.add(s);relabel.push(()=>s.userData.set([tx(d.n)],80,true))}
 
+/* ---------- galaksije u daljini ---------- */
+const GAL=[
+ {id:'m31',n:T('Andromeda','Andromeda'),pos:V(-120,40,-200),R:45,type:'spiral',arms:2,wind:3.2,tilt:[1.1,0,.5],cols:['#fff1d0','#9fc4ff','#ff9ccf'],
+  f:T('Najbliža velika galaksija, udaljena oko 2,5 milijuna svjetlosnih godina. Ima oko bilijun zvijezda, a za 4 do 5 milijardi godina sudarit će se s Mliječnom stazom.','The nearest large galaxy, about 2.5 million light years away. It has around a trillion stars and will collide with the Milky Way in 4 to 5 billion years.')},
+ {id:'m51',n:T('Vrtlog','Whirlpool'),pos:V(160,-25,-170),R:30,type:'spiral',arms:2,wind:4,tilt:[.35,0,0],cols:['#ffe7c2','#8fb8ff','#ff8fc4'],companion:true,
+  f:T('Galaksija Vrtlog ima vrlo izražene spiralne krakove. Oblikuje ih manja susjedna galaksija NGC 5195 koja je gravitacijski povlači.','The Whirlpool Galaxy has very clear spiral arms, shaped by its smaller neighbour NGC 5195 pulling on it with its gravity.')},
+ {id:'m104',n:T('Sombrero','Sombrero'),pos:V(70,60,210),R:30,type:'sombrero',tilt:[-.22,0,.1],cols:['#fff0cf','#ffd9a0','#c9b28a'],
+  f:T('Galaksija Sombrero izgleda kao meksički šešir zbog sjajne jezgre i tamnog pojasa prašine. U središtu ima crnu rupu od oko milijardu Sunčevih masa.','The Sombrero Galaxy looks like a Mexican hat because of its bright core and dark dust lane. At its centre is a black hole of about a billion solar masses.')},
+ {id:'m87',n:T('M87','M87'),pos:V(-210,-35,70),R:26,type:'elliptical',cols:['#ffe2b0','#ffc98a','#fff4dc'],
+  f:T('Golema eliptična galaksija. Njezina crna rupa M87* prva je ikad snimljena, 2019. Iz središta izbija mlaz čestica dug oko 5000 svjetlosnih godina.','A giant elliptical galaxy. Its black hole, M87*, was the first ever imaged, in 2019. A jet of particles about 5,000 light years long shoots from its centre.')}];
+function galaxyPoints(g,N){
+  const p=new Float32Array(N*3),c=new Float32Array(N*3),cs=g.cols.map(h=>new THREE.Color(h)),col=new THREE.Color(),gs=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+  for(let i=0;i<N;i++){let x,y,z;
+    if(g.type=='elliptical'){x=gs()*g.R;y=gs()*g.R*.75;z=gs()*g.R*.85;col.copy(cs[0]).lerp(cs[1],Math.min(1,Math.hypot(x,y,z)/g.R));if(Math.random()<.1)col.copy(cs[2])}
+    else if(Math.random()<(g.type=='sombrero'?.35:.18)){x=gs()*g.R*.18;y=gs()*g.R*.13;z=gs()*g.R*.18;col.copy(cs[0])}
+    else{const t=Math.pow(Math.random(),.7),n=g.arms||2,disk=g.type=='sombrero'||Math.random()<.35,r=g.R*(.1+.9*t)*(1+(Math.random()-.5)*.3),
+        a=disk?Math.random()*Math.PI*2:Math.floor(Math.random()*n)*Math.PI*2/n+t*(g.wind||3)+gs()*.45;
+      x=Math.cos(a)*r;z=Math.sin(a)*r;y=gs()*g.R*.04*(1.2-t);col.copy(cs[0]).lerp(cs[1],Math.min(1,t*1.4));if(g.type!='sombrero'&&Math.random()<.04)col.copy(cs[2])}
+    const b=(g.type=='elliptical'?.22:.32)*(.5+Math.random()*.5);p.set([x,y,z],i*3);c.set([col.r*b,col.g*b,col.b*b],i*3)}
+  const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(p,3));bg.setAttribute('color',new THREE.BufferAttribute(c,3));
+  return new THREE.Points(bg,new THREE.PointsMaterial({size:g.R*.016,map:GLOW,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+}
+for(const g of GAL){
+  const outer=new THREE.Group();outer.position.copy(g.pos);if(g.tilt)outer.rotation.set(...g.tilt);scene.add(outer);
+  const inner=new THREE.Group();outer.add(inner);g.spin=inner;
+  inner.add(galaxyPoints(g,g.id=='m31'?12000:g.type=='elliptical'?7000:8000),glow(g.cols[0],g.R*.5,.55),glow(g.cols[1],g.R*2.2,.12));
+  if(g.type=='sombrero'){const lane=new THREE.Mesh(new THREE.RingGeometry(g.R*.5,g.R*1.02,128),new THREE.MeshBasicMaterial({color:0x0b0710,transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false}));lane.rotation.x=-Math.PI/2;lane.renderOrder=2;inner.add(lane)}
+  if(g.companion){const cg={type:'elliptical',R:g.R*.2,cols:['#fff0c8','#ffcf8f','#ffe9c0']};const cp=galaxyPoints(cg,1500);cp.position.set(g.R*1.05,0,g.R*.25);outer.add(cp);const cgl=glow(0xffe0a0,g.R*.35,.8);cgl.position.copy(cp.position);outer.add(cgl)}
+  if(g.type=='elliptical'){const jg=new THREE.ConeGeometry(g.R*.035,g.R*1.7,16,1,true);jg.rotateX(Math.PI);jg.translate(0,g.R*.85,0);
+    const jet=new THREE.Mesh(jg,new THREE.MeshBasicMaterial({color:0x9fd8ff,transparent:true,opacity:.45,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));jet.rotation.z=-.6;outer.add(jet)}
+  const hit=new THREE.Mesh(geo.sph,new THREE.MeshBasicMaterial({visible:false}));hit.scale.setScalar(g.R*.9);hit.position.copy(g.pos);hit.userData.info={n:g.n,f:g.f};scene.add(hit);pick.push(hit);
+  g.lab=label(1024,140,g.R*.9);g.lab.position.copy(g.pos).add(V(0,g.R*.85,0));scene.add(g.lab);relabel.push(()=>g.lab.userData.set([tx(g.n)],80,true));
+  DEST[g.id]={n:g.n,look:g.pos,eye:eyeFor(g.pos,g.R*2.8),desk:()=>({pos:eyeFor(g.pos,g.R*3),target:g.pos.clone()})};
+}
+const TRAVEL=['lab','sun','ride','hole',...GAL.map(g=>g.id)];
+/* brze zrake zvijezda dok putuješ daleko (samo na zaslonu) */
+const WN=260,wp=new Float32Array(WN*6),wv=Array.from({length:WN},()=>{const a=Math.random()*Math.PI*2,r=.8+Math.random()*4;return[Math.cos(a)*r,Math.sin(a)*r,-Math.random()*60]});
+const wgeo=new THREE.BufferGeometry();wgeo.setAttribute('position',new THREE.BufferAttribute(wp,3));
+const warp=new THREE.LineSegments(wgeo,new THREE.LineBasicMaterial({color:0xcfe6ff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));warp.frustumCulled=false;warp.visible=false;camera.add(warp);
+function tickWarp(k,dt){warp.visible=k>.01&&!calm;if(!warp.visible)return;warp.material.opacity=k*.8;
+  for(let i=0;i<WN;i++){const w=wv[i];w[2]+=dt*90*k;if(w[2]>-.5)w[2]=-60;const len=2+6*k;wp.set([w[0],w[1],w[2],w[0],w[1],w[2]-len],i*6)}wgeo.attributes.position.needsUpdate=true}
+
 /* ---------- tijela laboratorija ---------- */
 let bodies=[];
 function disposeObj(o){o.traverse(n=>{if(n.material)n.material.dispose()})}
@@ -333,7 +375,7 @@ function step(dt){
   for(const a of Lb){a.pos.addScaledVector(a.vel,dt);a.age+=dt}
   for(let i=0;i<Lb.length;i++)for(let j=i+1;j<Lb.length;j++){const a=Lb[i],b=Lb[j];if(a.dead||b.dead)continue;
     if(a.pos.distanceTo(b.pos)<(rad(a)+rad(b))*.85){a.m>=b.m?merge(a,b):merge(b,a)}}
-  for(const b of Lb)if(!b.dead&&b.pos.distanceTo(C)>40)kill(b);
+  for(const b of Lb)if(!b.dead&&b.pos.distanceTo(C)>40&&b.pos.distanceTo(camW)>40)kill(b);
   bodies=bodies.filter(b=>!b.dead);
 }
 
@@ -364,11 +406,12 @@ function goTo(id){
   if(id==='ride'){startRide();return}if(ride)stopRide();
   const d=DEST[id];sfx.warp();
   if(renderer.xr.isPresenting){fadeS={t:0,done:false,go:()=>placeRig(d)}}
-  else{const v=d.desk();camAnim={t:0,p0:camera.position.clone(),t0:controls.target.clone(),p1:v.pos,t1:v.target}}
+  else{const v=d.desk(),far=camera.position.distanceTo(v.pos)>60;camAnim={t:0,p0:camera.position.clone(),t0:controls.target.clone(),p1:v.pos,t1:v.target,dur:far?2.8:1.3,warp:far}}
 }
 function tickTravel(dt){
   if(fadeS){fadeS.t+=dt;const k=fadeS.t/.3;if(k>=1&&!fadeS.done){fadeS.go();fadeS.done=true}fade.material.opacity=k<1?k:Math.max(0,2-k);if(k>=2){fade.material.opacity=0;fadeS=null}}
-  if(camAnim){camAnim.t=Math.min(1,camAnim.t+dt/1.3);const e=calm?1:camAnim.t*camAnim.t*(3-2*camAnim.t);camera.position.lerpVectors(camAnim.p0,camAnim.p1,e);controls.target.lerpVectors(camAnim.t0,camAnim.t1,e);if(camAnim.t>=1)camAnim=null}
+  tickWarp(camAnim&&camAnim.warp?Math.sin(Math.PI*camAnim.t):0,dt);
+  if(camAnim){camAnim.t=Math.min(1,camAnim.t+dt/camAnim.dur);const e=calm?1:camAnim.t*camAnim.t*(3-2*camAnim.t);camera.position.lerpVectors(camAnim.p0,camAnim.p1,e);controls.target.lerpVectors(camAnim.t0,camAnim.t1,e);if(camAnim.t>=1)camAnim=null}
 }
 /* vožnja na kometu: mirna putanja kroz Sunčev sustav, bez okretanja pogleda */
 const RIDE=new THREE.CatmullRomCurve3([[0,2,7.5],[-2.5,1.4,4.5],[-1.8,.8,1.6],[0,.5,1.3],[1.5,.45,0],[.8,.6,-1.7],[-1.5,.9,-3.2],[-4.8,1.3,-3],[-6.6,1.6,.3],[-5.6,1.8,4],[-2.5,2.1,6.6],[0,2,7.5]].map(p=>V(...p).add(S)),false,'centripetal');
@@ -382,9 +425,10 @@ function startRide(){if(ride||frozen)return;sfx.warp();camAnim=null;
   if(renderer.xr.isPresenting)fadeS={t:0,done:false,go:()=>{const p0=RIDE.points[0];rig.rotation.set(0,Math.atan2(-(S.x-p0.x),-(S.z-p0.z)),0);flyV.set(0,0,0);go()}};else go()}
 function stopRide(){if(!ride)return;ride=null;rideComet.visible=false}
 function tickRide(dt){if(!ride)return;ride.t+=dt/55;const e=ride.t<1?.5-.5*Math.cos(Math.PI*ride.t):1;placeRide(Math.min(e,1));if(ride.t>=1){stopRide();say(tx(U.rideEnd));ev('ride')}}
+function regionAt(p){if(p.distanceTo(S)<12.5)return'sun';if(p.distanceTo(H)<14)return'hole';if(p.distanceTo(C)<5)return'lab';for(const g of GAL)if(p.distanceTo(g.pos)<g.R*3.2)return g.id;return null}
 let region='lab',lastClose=0;
 function tickRegion(now){
-  const r=camW.distanceTo(S)<12.5?'sun':camW.distanceTo(H)<14?'hole':camW.distanceTo(C)<5?'lab':null;
+  const r=regionAt(camW);
   if(r&&r!==region){region=r;say(tx(DEST[r].n));ev('arrive',r)}
   const dh=camW.distanceTo(H);
   if(dh<3.2){tmp.subVectors(camW,H).normalize().multiplyScalar(3.2-dh);if(renderer.xr.isPresenting){rig.position.add(tmp);flyV.set(0,0,0)}else{camera.position.add(tmp);controls.target.add(tmp)}
@@ -397,7 +441,8 @@ function showInfo(mesh){
   const inf=mesh.userData.info;sfx.info();
   if(renderer.xr.isPresenting){
     mesh.getWorldPosition(tmp);camera.getWorldPosition(tmp2);const r=mesh.getWorldScale(V()).x;
-    infoCard.position.copy(tmp).add(tmp2.sub(tmp).normalize().multiplyScalar(r+.35)).add(V(0,.25,0));
+    if(tmp.distanceTo(tmp2)-r>12)infoCard.position.copy(tmp2).add(tmp.sub(tmp2).normalize().multiplyScalar(2.5));
+    else infoCard.position.copy(tmp).add(tmp2.sub(tmp).normalize().multiplyScalar(r+.35)).add(V(0,.25,0));
     infoCard.userData.set([tx(inf.n),...wrap(tx(inf.f),40),tx(U.note)],54);infoCard.visible=true;infoT=8;
   }else{$('iname').textContent=tx(inf.n);$('ifact').textContent=tx(inf.f);$('inote').textContent=tx(U.note);$('info').hidden=false;clearTimeout(showInfo.t);showInfo.t=setTimeout(()=>$('info').hidden=true,8000)}
   seen.add(inf.n.hr);if(tour.on)tour.info.add(inf.n.hr);if(tour.on&&tour.info.size>=3)ev('info3');
@@ -433,7 +478,7 @@ const STEPS=[
  {ev:'arrive',arg:'sun',skip:45,txt:{vr:T('Vrijeme je za let! Lijevom palicom leti kamo gledaš, ili pritisni B ili Y. Cilj: Sunčev sustav.','Time to fly! Push the left stick to fly where you look, or press B or Y. Goal: the Solar System.'),desk:T('Vrijeme je za let! Leti tipkama W A S D, ili klikni Idi: Sunčev sustav.','Time to fly! Use W A S D, or click Go to: Solar System.')}},
  {ev:'info3',skip:45,txt:{vr:T('Usmjeri zraku iz kontrolera na tri planeta da saznaš nešto o njima.','Point the controller ray at three planets to learn about them.'),desk:T('Klikni na tri planeta ili Sunce da saznaš nešto o njima.','Click three planets or the Sun to learn about them.')}},
  {ev:'nova',skip:45,enter(){goTo('lab');preset('tourNova')},txt:{vr:T('Za kraj: uhvati jednog plavog diva okidačem i baci ga u drugoga!','For the finale: grab one blue giant with the trigger and throw it into the other!'),desk:T('Za kraj: klikni jednog plavog diva, povuci prema drugome i pusti!','For the finale: click one blue giant, drag towards the other and let go!')}},
- {auto:24,enter(){finish()},txt:{vr:()=>T(`Bravo! Riješio si ${tour.score} od 6 zadataka. Sad istražuj slobodno: probaj vožnju na kometu (B ili Y)!`,`Well done! You completed ${tour.score} of 6 tasks. Now explore freely: try the comet ride (B or Y)!`),desk:()=>T(`Bravo! Riješio si ${tour.score} od 6 zadataka. Sad istražuj slobodno: probaj vožnju na kometu.`,`Well done! You completed ${tour.score} of 6 tasks. Now explore freely: try the comet ride.`)}}];
+ {auto:24,enter(){finish()},txt:{vr:()=>T(`Bravo! Riješio si ${tour.score} od 6 zadataka. Sad istražuj slobodno: probaj vožnju na kometu ili odleti do drugih galaksija (B ili Y)!`,`Well done! You completed ${tour.score} of 6 tasks. Now explore freely: try the comet ride or fly to other galaxies (B or Y)!`),desk:()=>T(`Bravo! Riješio si ${tour.score} od 6 zadataka. Sad istražuj slobodno: probaj vožnju na kometu ili posjeti galaksije.`,`Well done! You completed ${tour.score} of 6 tasks. Now explore freely: try the comet ride or visit the galaxies.`)}}];
 const tour={on:false,i:0,t:0,score:0,info:new Set(),skipShown:false};
 function startTour(){Object.assign(tour,{on:true,i:0,t:0,score:0,info:new Set(),skipShown:false,start:performance.now(),nick:[Math.floor(Math.random()*8),Math.floor(Math.random()*8)],result:null});STEPS[0].enter();renderTour()}
 function nextStep(scored){if(scored){tour.score++;sfx.step();buzz(.4,80)}tour.i++;tour.t=0;tour.skipShown=false;if(tour.i>=STEPS.length){endTour();return}STEPS[tour.i].enter?.();renderTour()}
@@ -478,7 +523,7 @@ function renderUI(){
   const ty=$('types');ty.textContent='';ty.setAttribute('aria-label',L=='hr'?'Vrsta tijela':'Body type');
   K.forEach((D,i)=>{const b=document.createElement('button');b.className='chip';b.dataset.k=i;b.title=tx(D.i);const s=document.createElement('span');s.className='sw';const col='#'+new THREE.Color(D.c).getHexString();s.style.background=D.t=='hole'?'#000':col;if(D.t=='hole')s.style.boxShadow='0 0 0 2px '+col;b.append(s,tx(D.n));b.onclick=()=>pick_(i);ty.append(b)});
   const sc=$('scens');sc.textContent='';for(const id of ['sustav','binar','pojas','rupa','nova']){const b=document.createElement('button');b.className='chip';b.textContent=tx(PRE[id].n);b.onclick=()=>userPreset(id);sc.append(b)}
-  const de=$('dests');de.textContent='';for(const id of ['lab','sun','ride','hole']){const b=document.createElement('button');b.className='chip';b.textContent=tx(id=='ride'?U.ride:DEST[id].n);b.onclick=()=>goTo(id);de.append(b)}
+  const de=$('dests');de.textContent='';for(const id of TRAVEL){const b=document.createElement('button');b.className='chip';b.textContent=tx(id=='ride'?U.ride:DEST[id].n);b.onclick=()=>goTo(id);de.append(b)}
   relabel.forEach(f=>f());pick_(kind);renderTour();renderMusic();showTime();checkVR();
 }
 $('lang').onclick=()=>{L=L=='hr'?'en':'hr';store.set('nv-lang',L);renderUI()};
@@ -514,7 +559,7 @@ function vrInput(dt){
     const p=grabPoint(c);u.v.lerp(tmp.copy(p).sub(u.prev).divideScalar(Math.max(dt,1/120)),.4);u.prev.copy(p);
     if(u.held){u.held.pos.copy(p);u.held.vel.set(0,0,0)}
     // pokazivanje na planete
-    if(!u.held){c.getWorldPosition(tmp);ray.set(tmp,V(0,0,-1).transformDirection(c.matrixWorld));ray.far=40;const h=ray.intersectObjects(pick,false)[0];
+    if(!u.held){c.getWorldPosition(tmp);ray.set(tmp,V(0,0,-1).transformDirection(c.matrixWorld));ray.far=500;const h=ray.intersectObjects(pick,false)[0];
       if(h){u.line.scale.z=h.distance;u.line.material.color.set(0x6fe3d0);if(u.hover!==h.object){u.hover=h.object;u.hoverT=0;updLab(c)}u.hoverT+=dt;if(u.hoverT>.5&&u.shown!==h.object){u.shown=h.object;showInfo(h.object)}}
       else if(u.hover){u.hover=null;u.shown=null;u.line.scale.z=.25;u.line.material.color.set(0xffb347);updLab(c)}}
     const gp=u.src.gamepad;if(!gp)continue;
@@ -524,7 +569,7 @@ function vrInput(dt){
     else{if(Math.abs(ax)>.7&&!u.turn){u.turn=true;snapTurn(ax>0?-Math.PI/6:Math.PI/6);active=true}if(Math.abs(ax)<.3)u.turn=false;if(Math.abs(ay)>.2){wish.y-=ay;active=true}}
     const b4=!!gp.buttons[4]?.pressed,b5=!!gp.buttons[5]?.pressed;
     if(b4&&!u.b4&&!frozen){if(tour.on){const s=STEPS[tour.i];if(s.skip&&tour.skipShown)nextStep(false)}else{const keys=['sustav','binar','pojas','rupa','nova'];userPreset(keys[(keys.indexOf(preKey)+1)%keys.length])}}
-    if(b5&&!u.b5&&!frozen){if(ride){stopRide();goTo('sun')}else{const ids=['lab','sun','ride','hole'];goTo(ids[(ids.indexOf(region)+1)%ids.length])}}
+    if(b5&&!u.b5&&!frozen){if(ride){stopRide();goTo('sun')}else{goTo(TRAVEL[(TRAVEL.indexOf(region)+1)%TRAVEL.length])}}
     u.b4=b4;u.b5=b5;
   }
   if(ride||frozen)wish.set(0,0,0);
@@ -553,7 +598,7 @@ async function checkVR(){const b=$('vr');if(vrOK===null){b.textContent=tx(U.vrCh
 /* ---------- miš, dodir i tipkovnica ---------- */
 const ndc=new THREE.Vector2(),plane=new THREE.Plane(),ptrs=new Set();let drag=null;
 const dragLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(),V()]),new THREE.LineDashedMaterial({color:0xece8ff,dashSize:.02,gapSize:.015,transparent:true,opacity:.8}));dragLine.visible=false;dragLine.frustumCulled=false;scene.add(dragLine);
-function setNdc(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);ray.far=200}
+function setNdc(e){const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);ray.far=800}
 function hitPlane(through){plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(V()),through);return ray.ray.intersectPlane(plane,V())}
 function pickPlanet(){return ray.intersectObjects(pick,false)[0]?.object}
 function pickBody(e){const r=canvas.getBoundingClientRect();let best=null,bd=1e9;camera.getWorldPosition(camW);
@@ -595,6 +640,7 @@ renderer.setAnimationLoop(()=>{
   camera.getWorldPosition(camW);sky.position.copy(camW);tick^=1;listen();tickMusic(dt);tickSession(now);
   for(const o of orbiters)o.o.rotation.y+=o.w*dt;
   giant.userData.tick(dt,camW);
+  for(const g of GAL){g.spin.rotation.y+=dt*(calm?0:.012);g.lab.visible=camW.distanceTo(g.pos)>g.R*1.6}
   for(const b of bodies){
     b.obj.position.copy(b.pos);
     if(K[b.k].t=='hole')b.obj.scale.setScalar(Math.min(2.2,Math.cbrt(b.m/K[b.k].m)));
