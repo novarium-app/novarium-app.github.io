@@ -38,6 +38,30 @@ h1{font:600 18px Unbounded,system-ui,sans-serif;margin:0 4px;white-space:nowrap}
 #toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-40%);opacity:0;pointer-events:none;background:#1f1842;border:1px solid var(--teal);padding:10px 16px;border-radius:14px;transition:opacity .3s,transform .3s;max-width:calc(100% - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,-50%)}
 :focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+/* ---------- mobitel ---------- */
+#mbar,#sheet,#joy,#help{display:none}
+body.mob h1{font-size:14px;margin:0 2px}
+body.mob .chip{font-size:13px;min-height:36px;padding:6px 11px}
+body.mob #back .full{display:none}
+body.mob .top>.row:not(:first-child){display:none}
+body.mob #sheet .row{display:flex!important;flex-wrap:wrap;overflow:visible}
+body.mob #mbar{display:flex;position:fixed;left:0;right:0;bottom:0;gap:6px;justify-content:space-around;padding:6px 8px max(8px,env(safe-area-inset-bottom,0px));background:rgba(8,6,22,.86);border-top:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:5}
+#mbar button{flex:1;font:inherit;font-size:12px;color:var(--ink);background:none;border:0;border-radius:12px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;min-height:48px}
+#mbar button b{font-size:19px;line-height:1}
+#mbar button[aria-pressed=true]{background:rgba(255,179,71,.18);color:var(--hot)}
+body.mob #sheet:not([hidden]){display:block;position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));max-height:45vh;overflow:auto;padding:12px 12px 14px;background:rgba(13,10,31,.94);border-top:1px solid var(--line);border-radius:18px 18px 0 0;z-index:4}
+body.mob #sheet .lbl{width:100%}
+body.mob .bot{bottom:auto;top:calc(58px + env(safe-area-inset-top,0px));padding-bottom:0}
+body.mob .bot .card{font-size:14px;padding:10px 12px}
+body.mob #ttext{font-size:14px;margin:4px 0 8px}
+body.mob #tour.mini{display:none}
+body.mob #vr:disabled{display:none}
+body.mob #back{padding:6px 12px}
+body.mob #joy{display:block;position:fixed;left:18px;bottom:calc(84px + env(safe-area-inset-bottom,0px));width:104px;height:104px;border-radius:50%;border:1px solid var(--line);background:rgba(13,10,31,.4);touch-action:none;z-index:3}
+body.mob #joy i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(111,227,208,.55);box-shadow:0 0 18px rgba(111,227,208,.5)}
+body.mob.sheetOpen #joy{display:none}
+body.mob #help{display:inline-flex}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
@@ -46,7 +70,7 @@ h1{font:600 18px Unbounded,system-ui,sans-serif;margin:0 4px;white-space:nowrap}
 <body>
 <canvas id="c" tabindex="0" aria-label="3D svemir"></canvas>
 <div class="ui top">
-  <div class="row"><a class="chip" id="back" href="https://novarium-app.github.io/">← Novarium</a><h1>Novarium VR</h1><button class="chip" id="lang">EN</button><button class="chip" id="music"></button><button id="vr" class="chip go" disabled>…</button></div>
+  <div class="row"><a class="chip" id="back" href="https://novarium-app.github.io/">←<span class="full">&nbsp;Novarium</span></a><h1>Novarium VR</h1><button class="chip" id="lang">EN</button><button class="chip" id="help" aria-label="?">?</button><button class="chip" id="music"></button><button id="vr" class="chip go" disabled>…</button></div>
   <div class="row" id="types" role="group"></div>
   <div class="row" role="group"><span class="lbl" id="l-scen"></span><span id="scens" style="display:contents"></span><button class="chip" id="clear"></button></div>
   <div class="row" role="group"><span class="lbl" id="l-dest"></span><span id="dests" style="display:contents"></span></div>
@@ -55,6 +79,9 @@ h1{font:600 18px Unbounded,system-ui,sans-serif;margin:0 4px;white-space:nowrap}
   <div class="card" id="info" hidden><strong id="iname"></strong><p id="ifact"></p><small id="inote"></small><button class="chip" id="igo" style="margin-top:8px"></button></div>
   <div class="card" id="tour" aria-live="polite"><p id="ttime" class="lbl" hidden></p><p id="tstep"></p><p id="ttext"></p><div id="board" hidden></div><div class="row" style="overflow:visible;flex-wrap:wrap"><button class="chip" id="tskip"></button><button class="chip" id="tend"></button></div></div>
 </div>
+<div id="sheet" hidden></div>
+<div id="joy" aria-hidden="true"><i></i></div>
+<nav id="mbar"><button data-tab="types"><b>🪐</b><span id="mt1"></span></button><button data-tab="scen"><b>✨</b><span id="mt2"></span></button><button data-tab="dest"><b>🚀</b><span id="mt3"></span></button><button id="gyro"><b>📱</b><span id="mt4"></span></button></nav>
 <div id="toast" role="status"></div>
 
 <script type="module">
@@ -83,13 +110,14 @@ const U={
   skip:T('Preskoči korak','Skip step'),noTour:T('Bez uvoda','Skip intro'),again:T('Ponovi uvod','Replay intro'),
   step:T('Korak','Step'),of:T('od','of'),free:T('Slobodna igra','Free play'),
   freeDesk:T('Povuci po prostoru za bacanje, klikni tijelo i povuci da ga uhvatiš. W A S D za letenje, Shift za turbo, Q i E gore i dolje, desni klik za okretanje. Klikni planet ili galaksiju pa Odleti tamo. Radi i kontroler PS5 ili Xbox.','Drag in space to throw, click a body and drag to grab it. W A S D to fly, Shift for turbo, Q and E up and down, right-click to look around. Click a planet or galaxy, then Fly there. A PS5 or Xbox controller works too.'),
-  freeTouch:T('Povuci jednim prstom za bacanje, dva prsta za okretanje. Za putovanje koristi gumbe Idi.','Drag with one finger to throw, two fingers to look around. Use the Go to buttons to travel.'),
+  freeTouch:T('Povuci jednim prstom za bacanje, dva prsta za okretanje. Krugom lijevo dolje letiš (drži ga do ruba za turbo), a Idi te vodi na odredišta. Pomiči: gledaj okolo okretanjem mobitela.','Drag with one finger to throw, two fingers to look around. The circle at the bottom left flies you around (hold it at the edge for turbo), and Go to takes you to destinations. Move phone: look around by turning your phone.'),
   note:T('Veličine i udaljenosti nisu u stvarnom omjeru.','Sizes and distances are not to scale.'),
   tooClose:T('Preblizu horizontu događaja!','Too close to the event horizon!'),
   eaten:T('Crna rupa progutala je zvijezdu','The black hole swallowed a star'),
   nova:T('Supernova! Ostala je','Supernova! What is left is a'),cleared:T('Očišćeno','Cleared'),
   music:T('Glazba','Music'),ride:T('Vožnja na kometu','Comet ride'),rideStart:T('Vožnja na kometu! Samo gledaj oko sebe.','Comet ride! Just look around.'),rideEnd:T('Kraj vožnje','End of the ride'),
-  oneMin:T('Još jedna minuta!','One minute left!'),timeUpT:T('Vrijeme je isteklo','Time is up'),timeUp:T('Hvala što si igrao Novarium! Skini naočale i predaj ih sljedećem igraču.','Thanks for playing Novarium! Take off the headset and pass it to the next player.'),sessionLbl:T('Preostalo vrijeme:','Time left:'),goThere:T('Odleti tamo','Fly there'),menuT:T('Kamo želiš?','Where to?'),
+  oneMin:T('Još jedna minuta!','One minute left!'),timeUpT:T('Vrijeme je isteklo','Time is up'),timeUp:T('Hvala što si igrao Novarium! Skini naočale i predaj ih sljedećem igraču.','Thanks for playing Novarium! Take off the headset and pass it to the next player.'),sessionLbl:T('Preostalo vrijeme:','Time left:'),goThere:T('Odleti tamo','Fly there'),mTypes:T('Tijela','Bodies'),mScen:T('Scenarij','Scenario'),mGo:T('Idi','Go to'),mGyro:T('Pomiči','Move phone'),
+  gyroOn:T('Okreći mobitel i gledaj oko sebe. Dodirni Pomiči opet za kraj.','Turn your phone to look around. Tap Move phone again to stop.'),gyroNo:T('Ovaj uređaj ne daje podatke senzora pokreta.','This device does not provide motion sensor data.'),menuT:T('Kamo želiš?','Where to?'),
   pad:T('Kontroler spojen: lijeva palica leti, desna gleda, X baca, kvadrat mijenja tijelo, trokut vodi na sljedeće odredište, krug mijenja scenarij.','Controller connected: left stick flies, right stick looks, Cross throws, Square changes the body, Triangle goes to the next destination, Circle changes the scenario.'),
   hz:T('Horizont','Horizon'),hzHello:T('Horizont: baci sondu kroz otvor u štitu. Crne rupe joj savijaju put i usporavaju vrijeme.','Horizon: throw the probe through the gap in the shield. Black holes bend its path and slow down its time.'),
   hzDesk:T('Horizont: klikni tamo kamo ciljaš i povuci. Što dulje povlačiš, to jače bacaš. Pogodi otvor u štitu!','Horizon: click where you aim and drag. The longer the drag, the stronger the throw. Hit the gap in the shield!'),hzLvl:T('Razina','Level'),hzTime:T('Vrijeme vani teče','Time outside runs'),hzTries:T('Pokušaji','Tries'),hzOk:T('Pogodak! Sljedeća razina.','Hit! Next level.'),
@@ -100,7 +128,7 @@ const U={
 /* ---------- prikaz ---------- */
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setPixelRatio(Math.min(devicePixelRatio,coarse?1.5:2));
 renderer.setSize(innerWidth,innerHeight,false);
 renderer.xr.enabled=true;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x05030f);
@@ -314,7 +342,7 @@ function galaxyPoints(g,N){
 for(const g of GAL){
   const outer=new THREE.Group();outer.position.copy(g.pos);if(g.tilt)outer.rotation.set(...g.tilt);scene.add(outer);
   const inner=new THREE.Group();outer.add(inner);g.spin=inner;
-  inner.add(galaxyPoints(g,g.id=='m31'?12000:g.type=='elliptical'?7000:8000),glow(g.cols[0],g.R*.5,.55),glow(g.cols[1],g.R*2.2,.12));
+  inner.add(galaxyPoints(g,Math.round((g.id=='m31'?12000:g.type=='elliptical'?7000:8000)*(coarse?.5:1))),glow(g.cols[0],g.R*.5,.55),glow(g.cols[1],g.R*2.2,.12));
   if(g.type=='sombrero'){const lane=new THREE.Mesh(new THREE.RingGeometry(g.R*.5,g.R*1.02,128),new THREE.MeshBasicMaterial({color:0x0b0710,transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false}));lane.rotation.x=-Math.PI/2;lane.renderOrder=2;inner.add(lane)}
   if(g.companion){const cg={type:'elliptical',R:g.R*.2,cols:['#fff0c8','#ffcf8f','#ffe9c0']};const cp=galaxyPoints(cg,1500);cp.position.set(g.R*1.05,0,g.R*.25);outer.add(cp);const cgl=glow(0xffe0a0,g.R*.35,.8);cgl.position.copy(cp.position);outer.add(cgl)}
   if(g.type=='elliptical'){const jg=new THREE.ConeGeometry(g.R*.035,g.R*1.7,16,1,true);jg.rotateX(Math.PI);jg.translate(0,g.R*.85,0);
@@ -327,7 +355,7 @@ for(const g of GAL){
 /* ---------- Mliječna staza: naša galaksija, Sunčev sustav je u njoj ---------- */
 const MWR=400,KPC=MWR/15,SUNPOS=V(0,0,8.2*KPC),mw=new THREE.Group();mw.rotation.set(-.3,0,.3);mw.position.copy(S).sub(SUNPOS.clone().applyEuler(mw.rotation));scene.add(mw);mw.updateMatrixWorld();let mwHalo;
 const MWC=mw.position.clone();   // Sunčev sustav je unutar galaksije, na pravom mjestu u Orionovu kraku
-{const N=34000,p=new Float32Array(N*3),c=new Float32Array(N*3),core=new THREE.Color('#ffe6bd'),arm=new THREE.Color('#a9c6ff'),pink=new THREE.Color('#ff94c4'),col=new THREE.Color(),gs=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
+{const N=coarse?15000:34000,p=new Float32Array(N*3),c=new Float32Array(N*3),core=new THREE.Color('#ffe6bd'),arm=new THREE.Color('#a9c6ff'),pink=new THREE.Color('#ff94c4'),col=new THREE.Color(),gs=()=>(Math.random()+Math.random()+Math.random()-1.5)/1.5;
   for(let i=0;i<N;i++){let x,y,z;const u=Math.random();
     if(u<.12){x=gs()*MWR*.1;y=gs()*MWR*.07;z=gs()*MWR*.1;col.copy(core)}                                  // izbočina u središtu
     else if(u<.22){const t=(Math.random()-.5)*2;x=t*MWR*.27+gs()*1.2;z=gs()*MWR*.05;y=gs()*MWR*.03;col.copy(core)} // prečka
@@ -674,6 +702,7 @@ function pick_(i){kind=i;document.querySelectorAll('[data-k]').forEach(o=>o.setA
 function updLab(c){const u=c.userData;u.lab.userData.set([u.hover?tx(u.hover.userData.info.n):tx(K[kind].n),...(SES?[fmtT()]:[])],54)}
 function renderUI(){
   document.documentElement.lang=L;$('lang').textContent=L=='hr'?'EN':'HR';$('lang').setAttribute('aria-label',L=='hr'?'English':'Hrvatski');
+  $('mt1').textContent=tx(U.mTypes);$('mt2').textContent=tx(U.mScen);$('mt3').textContent=tx(U.mGo);$('mt4').textContent=tx(U.mGyro);
   $('l-scen').textContent=tx(U.scen);$('l-dest').textContent=tx(U.dest);$('clear').textContent=tx(U.clear);$('tskip').textContent=tx(U.skip);
   const ty=$('types');ty.textContent='';ty.setAttribute('aria-label',L=='hr'?'Vrsta tijela':'Body type');
   K.forEach((D,i)=>{const b=document.createElement('button');b.className='chip';b.dataset.k=i;b.title=tx(D.i);const s=document.createElement('span');s.className='sw';const col='#'+new THREE.Color(D.c).getHexString();s.style.background=D.t=='hole'?'#000':col;if(D.t=='hole')s.style.boxShadow='0 0 0 2px '+col;b.append(s,tx(D.n));b.onclick=()=>pick_(i);ty.append(b)});
@@ -803,6 +832,42 @@ function gamepad(dt){
   if(e1){if(tour.on){const st=STEPS[tour.i];if(st.skip&&tour.skipShown)nextStep(false)}else{const ks=['sustav','binar','pojas','rupa','nova'];userPreset(ks[(ks.indexOf(preKey)+1)%ks.length])}}
 }
 
+/* ---------- mobitel: donja traka, joystick i gledanje okretanjem mobitela ---------- */
+const mob=()=>coarse&&Math.min(innerWidth,innerHeight)<820||innerWidth<700;
+function layout(){document.body.classList.toggle('mob',mob())}layout();addEventListener('resize',layout);
+const ROWS={types:$('types'),scen:$('scens').parentElement,dest:$('dests').parentElement},rowHome=ROWS.types.parentElement;let tab=null;
+function openTab(t){tab=tab===t?null:t;const sh=$('sheet');sh.textContent='';
+  for(const [k,el] of Object.entries(ROWS)){if(k===tab)sh.append(el);else if(el.parentElement!==rowHome)rowHome.append(el)}
+  sh.hidden=!tab;document.body.classList.toggle('sheetOpen',!!tab);document.querySelectorAll('#mbar [data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===tab))}
+document.querySelectorAll('#mbar [data-tab]').forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
+$('sheet').addEventListener('click',e=>{if(e.target.closest('button'))setTimeout(()=>{if(tab)openTab(tab)},120)});
+canvas.addEventListener('pointerdown',()=>{if(tab)openTab(tab)});
+// pomoćna ploča: u slobodnoj igri na mobitelu se smanji, ? je vraća
+let miniT=0;$('help').onclick=()=>{$('tour').classList.toggle('mini');miniT=0};
+function tickMini(dt){const t=$('tour');if(!mob()||tour.on||frozen){t.classList.remove('mini');miniT=0;return}if(!t.classList.contains('mini')){miniT+=dt;if(miniT>9){t.classList.add('mini');miniT=0}}}
+// joystick
+const joy={on:false,x:0,y:0,id:null,hold:0};
+{const J=$('joy'),K=J.firstElementChild;const mv=e=>{const r=J.getBoundingClientRect();let x=(e.clientX-r.left-r.width/2)/(r.width/2),y=(e.clientY-r.top-r.height/2)/(r.height/2);const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}joy.x=x;joy.y=y;K.style.transform=`translate(${x*30}px,${y*30}px)`};
+  J.addEventListener('pointerdown',e=>{e.stopPropagation();joy.on=true;joy.id=e.pointerId;J.setPointerCapture(e.pointerId);mv(e);ac()});
+  J.addEventListener('pointermove',e=>{if(joy.on&&e.pointerId===joy.id)mv(e)});
+  const up=e=>{if(e.pointerId!==joy.id)return;joy.on=false;joy.x=joy.y=0;joy.hold=0;K.style.transform=''};J.addEventListener('pointerup',up);J.addEventListener('pointercancel',up)}
+function joyFly(dt){tickMini(dt);if(!joy.on||ride||frozen)return;const m=Math.hypot(joy.x,joy.y);if(m<.12)return;
+  joy.hold=m>.92?joy.hold+dt:Math.max(0,joy.hold-dt*2);const sp=2.5+Math.min(1,Math.max(0,joy.hold-.8)/1.2)*20;
+  camera.getWorldDirection(fwd);right.crossVectors(fwd,UP).normalize();wish.set(0,0,0).addScaledVector(fwd,-joy.y).addScaledVector(right,joy.x).multiplyScalar(sp*dt);
+  camera.position.add(wish);controls.target.add(wish);camAnim=null}
+// gledanje okretanjem mobitela
+const gyro={on:false,q:null,yaw:0,set:false};const gq=new THREE.Quaternion(),ge=new THREE.Euler(),gq1=new THREE.Quaternion(-Math.sqrt(.5),0,0,Math.sqrt(.5)),gq0=new THREE.Quaternion(),ZZ=V(0,0,1);
+function onOri(e){if(e.alpha==null)return;const d=Math.PI/180,o=(screen.orientation?.angle??window.orientation??0)*d;ge.set(e.beta*d,e.alpha*d,-e.gamma*d,'YXZ');gq.setFromEuler(ge).multiply(gq1).multiply(gq0.setFromAxisAngle(ZZ,-o));gyro.q=gq;gyro.got=true}
+async function toggleGyro(){const b=$('gyro');if(gyro.on){gyro.on=false;removeEventListener('deviceorientation',onOri);controls.enableRotate=true;b.setAttribute('aria-pressed',false);return}
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){if(await DeviceOrientationEvent.requestPermission()!=='granted'){say(tx(U.gyroNo));return}}}catch(e){say(tx(U.gyroNo));return}
+  gyro.got=false;addEventListener('deviceorientation',onOri);setTimeout(()=>{if(gyro.on&&!gyro.got){toggleGyro();say(tx(U.gyroNo))}},1500);
+  gyro.on=true;gyro.set=false;controls.enableRotate=false;b.setAttribute('aria-pressed',true);say(tx(U.gyroOn))}
+$('gyro').onclick=toggleGyro;
+function gyroLook(){if(!gyro.on||!gyro.q)return;if(camAnim||ride){gyro.set=false;return}const f=V(0,0,-1).applyQuaternion(gyro.q);
+  const dist=Math.max(1,camera.position.distanceTo(controls.target));
+  if(!gyro.set){const cur=V().subVectors(controls.target,camera.position);gyro.yaw=Math.atan2(cur.x,cur.z)-Math.atan2(f.x,f.z);gyro.set=true}
+  f.applyAxisAngle(UP,gyro.yaw);controls.target.copy(camera.position).addScaledVector(f,dist)}
+
 /* ---------- miš, dodir i tipkovnica ---------- */
 const ndc=new THREE.Vector2(),plane=new THREE.Plane(),ptrs=new Set();let drag=null;
 const dragLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(),V()]),new THREE.LineDashedMaterial({color:0xece8ff,dashSize:.02,gapSize:.015,transparent:true,opacity:.8}));dragLine.visible=false;dragLine.frustumCulled=false;scene.add(dragLine);
@@ -845,7 +910,7 @@ renderUI();startTour();
 const clock=new THREE.Clock();let accT=0,tick=0;
 renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),.05),xr=renderer.xr.isPresenting,now=performance.now();
-  if(xr)vrInput(dt);else{keyFly(dt);gamepad(dt)}
+  if(xr)vrInput(dt);else{keyFly(dt);gamepad(dt);joyFly(dt);gyroLook()}
   tickTravel(dt);tickRide(dt);
   accT+=dt;let n=0;while(accT>=DT&&n<6){accT-=DT;step(DT);hzStep(DT);n++}if(n==6)accT=0;
   camera.getWorldPosition(camW);sky.position.copy(camW);tick^=1;listen();tickMusic(dt);tickSession(now);
